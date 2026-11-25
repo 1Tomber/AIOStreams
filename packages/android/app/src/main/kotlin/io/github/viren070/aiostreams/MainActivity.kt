@@ -225,11 +225,16 @@ class MainActivity : ComponentActivity() {
         // A recreated activity has handled the link it was started with.
         if (savedInstanceState == null) receiveLink(intent)
         getSystemService(NotificationManager::class.java).cancel(UpdatedReceiver.NOTIFICATION)
+        // Straight to the player's own loading screen, never the start page first. Android brings the
+        // activity back with its saved state after closing the app for memory, so that state says nothing;
+        // each kill is put back once, and a link the app was opened with goes first.
+        val restoring = runCatching { Crashes.restoreAfterMemoryKill(this) }.getOrDefault(false) && links.isEmpty()
+        if (restoring) AppLog.i("app", "Android closed the app for memory with a file open; putting it back")
         if (own) {
             AppLog.i("page", "shown by the app's own renderer")
             renderer.starting()
         }
-        page.start(identity, renderer.takeStorage(), ::onMessage)
+        page.start(identity, renderer.takeStorage(), ::onMessage, if (restoring) RESTORE_ROUTE else "")
 
         // The page's own Back closes what is open, leaves the player and goes back, and
         // says `exit` on its first page.
@@ -512,12 +517,12 @@ class MainActivity : ComponentActivity() {
         val shown = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
         val what = when {
             session.playbackState == Player.STATE_IDLE -> if (shown) "browsing" else "nothing playing"
-            session.playWhenReady -> "playing"
-            else -> "paused"
+            session.playWhenReady -> Crashes.PLAYING
+            else -> Crashes.PAUSED
         }
         val where = when {
             isInPictureInPictureMode -> " in picture-in-picture"
-            !shown -> " in the background"
+            !shown -> Crashes.IN_BACKGROUND
             else -> ""
         }
         Crashes.doing(this, what + where)
@@ -753,6 +758,8 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val TV_STUBS = "com.android.tv.frameworkpackagestubs"
+        /** The page puts back the file it noted, as it was. */
+        const val RESTORE_ROUTE = "#/restore"
         const val MAX_PAGE_TEXT = 4000
         const val MAX_FONT_BYTES = 20 shl 20
     }

@@ -13,8 +13,16 @@ interface Page {
     /** How many of the view's pixels one of the page's is. */
     val pixelRatio: Float
 
-    /** `storage` is what [readStorage] gave of another page. Messages come on any thread. */
-    fun start(identity: AppIdentity, storage: String?, onMessage: (type: String, message: JsonObject) -> Unit)
+    /**
+     * `storage` is what [readStorage] gave of another page. Messages come on any thread. `route` is a hash
+     * route, as `#/restore`, the page opens on in place of its start page.
+     */
+    fun start(
+        identity: AppIdentity,
+        storage: String?,
+        onMessage: (type: String, message: JsonObject) -> Unit,
+        route: String = "",
+    )
 
     fun send(message: JsonObject) = send(message.toString())
 

@@ -32,11 +32,12 @@ class RendererPage(
         private set
     override val pixelRatio get() = view.pixelRatio
 
-    override fun start(identity: AppIdentity, storage: String?, onMessage: (String, JsonObject) -> Unit) {
+    override fun start(identity: AppIdentity, storage: String?, onMessage: (String, JsonObject) -> Unit, route: String) {
         this.onMessage = onMessage
         val page = WebPage(
             folder = "web",
-            address = WebApp.ADDRESS,
+            // The renderer takes the hash from the address as the page's own.
+            address = WebApp.ADDRESS + route,
             userAgent = "Mozilla/5.0 (Linux; Android ${Build.VERSION.RELEASE}; ${Build.MODEL}) AIOStreams/${identity.version}",
             port = PORT,
             startScript = pageScript(identity, storage),

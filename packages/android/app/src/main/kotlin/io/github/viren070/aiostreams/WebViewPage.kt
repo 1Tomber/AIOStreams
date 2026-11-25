@@ -41,9 +41,10 @@ class WebViewPage(
     override val connected get() = bridge?.connected == true
     override val pixelRatio get() = web.resources.displayMetrics.density
 
-    override fun start(identity: AppIdentity, storage: String?, onMessage: (String, JsonObject) -> Unit) {
+    override fun start(identity: AppIdentity, storage: String?, onMessage: (String, JsonObject) -> Unit, route: String) {
         bridge = AppBridge(web, app.origins, identity, storage, onMessage)
-        web.loadUrl(app.startUrl)
+        // A route takes the place of any fragment the start address has.
+        web.loadUrl(if (route.isEmpty()) app.startUrl else app.startUrl.substringBefore('#') + route)
     }
 
     override fun send(json: String) {
