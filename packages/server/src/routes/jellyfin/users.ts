@@ -256,7 +256,14 @@ export async function authenticationResult(
 /** A hidden profile sees only itself; a hidden owner is only off the picker. */
 export function listedFor(caller: Profile, profile: Profile): boolean {
   if (caller.id === profile.id) return true;
+  // One device's profiles see each other, hidden or not; the owner is in none.
+  if (sameGroup(caller, profile)) return true;
   return (isOwner(caller) || !caller.hidden) && !profile.hidden;
+}
+
+/** Both in the same device group (`Profile.group`), the owner never. */
+export function sameGroup(a: Profile, b: Profile): boolean {
+  return !!a.group && a.group === b.group && !isOwner(a) && !isOwner(b);
 }
 
 /** The owner first; an API key lists every profile it can act as. */
