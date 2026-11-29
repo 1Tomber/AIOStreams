@@ -150,6 +150,14 @@ const ProfileSchema = z.object({
     .string()
     .regex(/^[a-z0-9]{10,32}$/)
     .optional(),
+  /**
+   * Profiles sharing a device: a hidden profile lists and may switch to the
+   * other profiles of its group (and only those), as if they were one picker.
+   */
+  group: z
+    .string()
+    .regex(/^[a-z0-9]{6,32}$/)
+    .optional(),
   /** A PIN's bcrypt hash; a plain PIN sent here is hashed when the config is saved. */
   lock: z
     .string()
