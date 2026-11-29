@@ -37,6 +37,7 @@ import { mapLimited, ROW_CONCURRENCY } from './library.js';
 import {
   authenticationResult,
   listedFor,
+  sameGroup,
   sessionFromRow,
   userDto,
   withControls,
@@ -113,6 +114,8 @@ function secretFor(ctx: JellyfinRequestContext, user: WebUser): Secret | null {
   // A PIN is asked on every switch, to the signed-in user too, or handing over
   // a signed-in device would hand over the owner.
   if (user.profile.id === ctx.profile.id) return locked ? 'pin' : null;
+  // Within one device's group the device is the proof: only a PIN is asked.
+  if (sameGroup(ctx.profile, user.profile)) return locked ? 'pin' : null;
   // A profile's session may have begun with its PIN alone.
   if (!provedPassword(ctx) && (isOwner(user.profile) || !locked)) {
     return locked ? 'password-pin' : 'password';
