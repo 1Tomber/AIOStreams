@@ -17,6 +17,7 @@ import {
   JellyfinError,
   type JellyfinClient,
 } from '@/lib/jellyfin/client';
+import { currentHost } from '@/lib/hosts';
 import { useAction, useStart } from '@/lib/input';
 import { configureUrl } from '@/lib/paths';
 import { useServerInfo } from '@/lib/jellyfin/server-info';
@@ -443,6 +444,11 @@ function QuickConnectPage({
   onChangeServer?: () => void;
 }) {
   const info = useServerInfo();
+  const startHere = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (isC38(client) && currentHost().tv)
+      startHere.current?.focus({ preventScroll: true });
+  }, [client]);
   const [attempt, setAttempt] = React.useState(0);
   const request = useQuery({
     queryKey: ['jf-quick-connect', client.base, attempt],
@@ -493,7 +499,8 @@ function QuickConnectPage({
       <motion.div
         {...RISE}
         data-ui="auth-card"
-        data-nav-start
+        // c38 on a TV starts on the code instead.
+        data-nav-start={isC38(client) && currentHost().tv ? undefined : ''}
         className={cn(AUTH_CARD, 'text-center')}
       >
         <h1 data-ui="page-title" className="text-xl font-semibold">
@@ -509,7 +516,14 @@ function QuickConnectPage({
             <CodeQr code={request.data.Code} />
           </div>
         )}
-        <div className="flex h-14 items-center justify-center">
+        <div
+          className="flex h-14 items-center justify-center outline-none"
+          // c38: where a remote starts, so nothing is lit until a key asks for it.
+          ref={startHere}
+          tabIndex={isC38(client) && currentHost().tv ? 0 : undefined}
+          data-nav-start={isC38(client) && currentHost().tv ? '' : undefined}
+          data-focus={isC38(client) ? 'own' : undefined}
+        >
           {request.data ? (
             <span
               data-ui="quick-connect-code"
