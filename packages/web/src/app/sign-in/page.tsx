@@ -521,10 +521,6 @@ function QuickConnectPage({
   );
 }
 
-/** c38: the age step a kid's profile carries in its picture's address, as `fsk-6.svg`. */
-const fskOf = (avatar: string | null) =>
-  /fsk-(0|6|12|16|18)(?!\d)/.exec(avatar ?? '')?.[1];
-
 /** c38's own server, which Quick Connect alone signs in to. */
 const isC38 = (client: JellyfinClient) =>
   /^https:\/\/([a-z0-9-]+\.)?c38\.net(\/|$)/.test(client.base);
@@ -660,7 +656,7 @@ function SharedAvatar({
     >
       <UserAvatar
         name={user.user.Name}
-        src={fskOf(user.avatar) ? null : user.avatar}
+        src={user.avatar}
         className={className}
       />
     </motion.span>
@@ -855,7 +851,6 @@ export function UserPicker({
                         transition={SPRING}
                         whileTap={busy ? undefined : { scale: 0.96 }}
                         data-ui="user-picker-user"
-                        data-fsk={fskOf(u.avatar)}
                         data-focus="own"
                         className="group/user flex w-28 flex-col items-center sm:w-32"
                       >
