@@ -102,3 +102,170 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
   height: 12.55rem;
   margin-block: -3rem;
 }
+
+/* The digits of the code, without cells. */
+[data-c38='code-cells'] {
+  display: inline-flex;
+}
+
+/* On TVs the code page has two columns: the logo and the code (squares, from the design system's .c-code) above,
+   the words on the left and a bigger QR code on the right below. */
+[data-tv]
+  [data-page='sign-in'][data-name='quick-connect']:has([data-c38='code-qr']) {
+  padding-block: 2rem;
+}
+
+[data-tv]
+  [data-page='sign-in'][data-name='quick-connect']:has([data-c38='code-qr'])
+  > div {
+  max-width: 50rem;
+}
+
+[data-tv]
+  [data-page='sign-in'][data-name='quick-connect']:has([data-c38='code-qr'])
+  [data-ui='brand-logo'] {
+  width: 26rem;
+  height: 19.2rem;
+  margin-block: -4.4rem;
+}
+
+[data-tv]
+  [data-page='sign-in'][data-name='quick-connect']
+  [data-ui='auth-card']:has([data-c38='code-qr']) {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    'code code'
+    'title qr'
+    'text qr'
+    'wait qr'
+    'links qr';
+  grid-template-rows: auto auto auto auto 1fr;
+  column-gap: 4rem;
+  row-gap: 0.85rem;
+  max-width: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: start;
+}
+
+[data-tv]
+  [data-page='sign-in'][data-name='quick-connect']
+  [data-ui='auth-card']:has([data-c38='code-qr'])
+  > * {
+  margin: 0;
+}
+
+[data-tv]
+  [data-name='quick-connect']
+  [data-ui='auth-card']:has([data-c38='code-qr'])
+  > h1 {
+  grid-area: title;
+  align-self: end;
+}
+
+[data-tv]
+  [data-name='quick-connect']
+  [data-ui='auth-card']:has([data-c38='code-qr'])
+  > p:first-of-type {
+  grid-area: text;
+}
+
+[data-tv]
+  [data-name='quick-connect']
+  [data-ui='auth-card']:has([data-c38='code-qr'])
+  > p:nth-of-type(2) {
+  grid-area: wait;
+}
+
+[data-tv]
+  [data-name='quick-connect']
+  [data-ui='auth-card']:has([data-c38='code-qr'])
+  > div:has([data-ui='quick-connect-code']) {
+  grid-area: code;
+  justify-self: center;
+  height: auto;
+  margin-block: 0.5rem 2.25rem;
+}
+
+[data-tv]
+  [data-name='quick-connect']
+  [data-ui='auth-card']:has([data-c38='code-qr'])
+  > [data-c38='code-qr'] {
+  grid-area: qr;
+  width: 17rem;
+  align-self: start;
+}
+
+[data-tv]
+  [data-name='quick-connect']
+  [data-ui='auth-card']:has([data-c38='code-qr'])
+  > [data-ui='sign-in-links'] {
+  grid-area: links;
+  align-self: start;
+  justify-content: flex-start;
+  margin-block-start: 0.75rem;
+}
+
+[data-tv]
+  [data-name='quick-connect']
+  [data-ui='auth-card']:has([data-c38='code-qr'])
+  > p:first-of-type::after {
+  max-width: 24rem;
+}
+
+[data-tv] [data-name='quick-connect'] [data-c38='code-cells'] {
+  gap: 0.5rem;
+  font-size: 3.25rem;
+  letter-spacing: 0;
+}
+
+[data-tv] [data-name='quick-connect'] [data-c38='code-cells'] > span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: calc(1ch + 1em);
+  height: 2em;
+  line-height: 1;
+  background: #1b1a17;
+  border: 2px solid #837c6e;
+}
+
+/* A gap in the middle of the six digits. */
+[data-tv]
+  [data-name='quick-connect']
+  [data-c38='code-cells']
+  > span:nth-child(4) {
+  margin-inline-start: 1.25rem;
+}
+
+/* The digits stand above on TVs, so the sentence says so (the server's says below). */
+[data-tv]
+  [data-name='quick-connect']
+  [data-ui='auth-card']:has([data-c38='code-qr'])
+  > p:first-of-type {
+  max-width: 24rem;
+}
+
+[data-tv]
+  [data-name='quick-connect']
+  [data-ui='auth-card']:has([data-c38='code-qr'])
+  > p:first-of-type::after {
+  content: 'Scan the code with your phone, or enter the digits above on c38.net/code.';
+  font-size: 1.25rem;
+  line-height: 1.5;
+  color: #aba391;
+}
+
+:lang(de)
+  [data-tv]
+  [data-name='quick-connect']
+  [data-ui='auth-card']:has([data-c38='code-qr'])
+  > p:first-of-type::after,
+:lang(de)[data-tv]
+  [data-name='quick-connect']
+  [data-ui='auth-card']:has([data-c38='code-qr'])
+  > p:first-of-type::after {
+  content: 'Scanne den Code mit dem Handy oder gib die Ziffern oben auf c38.net/code ein.';
+}

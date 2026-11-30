@@ -510,7 +510,15 @@ function QuickConnectPage({
               data-ui="quick-connect-code"
               className="select-all font-mono text-4xl font-semibold tracking-[0.3em]"
             >
-              {request.data.Code}
+              {isC38(client) && request.data.Code ? (
+                <span data-c38="code-cells">
+                  {[...request.data.Code].map((digit, i) => (
+                    <span key={i}>{digit}</span>
+                  ))}
+                </span>
+              ) : (
+                request.data.Code
+              )}
             </span>
           ) : (
             !request.isError && <LoadingSpinner />
