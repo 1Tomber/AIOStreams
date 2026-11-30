@@ -5466,7 +5466,7 @@ msgid "The address must start with http:// or https://."
 msgstr ""
 
 #: src/app/servers/page.tsx
-msgid "The address of the AIOStreams instance where you set up your addon. Other Jellyfin servers work too."
+msgid "The address of your media server."
 msgstr ""
 
 #: src/app/settings/about.tsx
