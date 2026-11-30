@@ -884,12 +884,9 @@ export const settings = {
   },
   account: {
     /** Opens on who's watching rather than straight in as the last user. */
-    askWho: device<boolean>(
-      'aiostreams-web-account-ask-who',
-      true,
-      undefined,
-      ['aiostreams-web-ask-who']
-    ),
+    askWho: device<boolean>('aiostreams-web-account-ask-who', true, undefined, [
+      'aiostreams-web-ask-who',
+    ]),
   },
   app: {
     updateChannel: local(
