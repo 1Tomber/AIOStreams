@@ -10,7 +10,7 @@ import { useFeature, useServerInfo } from '@/lib/jellyfin/server-info';
 import { configureUrl } from '@/lib/paths';
 
 export function NoCatalogs() {
-  const { client, switchUser, changeServer } = useSession();
+  const { client, switchUser } = useSession();
   const configure = configureUrl(client.base, useServerInfo());
   const configTip = useFeature('configSignIn');
   const views = useViews();
@@ -45,15 +45,6 @@ export function NoCatalogs() {
         {several && (
           <Button intent="gray-subtle" className={button} onClick={switchUser}>
             <Trans>Switch profile</Trans>
-          </Button>
-        )}
-        {changeServer && (
-          <Button
-            intent="gray-subtle"
-            className={button}
-            onClick={changeServer}
-          >
-            <Trans>Change server</Trans>
           </Button>
         )}
       </div>

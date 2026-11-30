@@ -36,6 +36,8 @@ import {
   serverAddress,
   type SavedServer,
 } from './lib/jellyfin/servers';
+import { isKid, noteKid } from './lib/jellyfin/kid';
+import { readCredentials } from './lib/jellyfin/credentials';
 import { holdRemote, sendRemote } from './lib/remote/commands';
 import { ServersPage } from './app/servers/page';
 import { currentHost } from './lib/hosts';
@@ -350,6 +352,12 @@ function Session({
   React.useEffect(() => {
     if (ready) currentHost().signedIn?.(ready.client);
   }, [ready]);
+  // c38: changing server is for adults.
+  const readyId = ready?.user.Id;
+  React.useEffect(
+    () => (readyId ? noteKid(base, readyId) : undefined),
+    [base, readyId]
+  );
 
   const waiting =
     phase.kind === 'loading' ||
@@ -364,7 +372,11 @@ function Session({
         <Unreachable
           address={serverAddress(base)}
           onRetry={retry}
-          onChangeServer={changeServer}
+          onChangeServer={
+            isKid(base, readCredentials(base)?.userId)
+              ? undefined
+              : changeServer
+          }
         />
       );
       break;
