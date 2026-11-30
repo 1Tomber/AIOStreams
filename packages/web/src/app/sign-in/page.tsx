@@ -394,16 +394,16 @@ const QUICK_CONNECT_POLL_MS = 3000;
 const LIGHT = [0xf0, 0xe8, 0xd6] as const;
 const DARK = [0x12, 0x11, 0x0f] as const;
 const BLACK = [0, 0, 0] as const;
-const HEART = [0xff, 0xa6, 0x30] as const;
 type Colour = readonly [number, number, number];
 
-/** How much of the picture is light in each scramble before the heart. */
-const DENSITIES = [0.04, 0.1, 0.18, 0.28, 0.4, 0.52];
+/** How much of the picture is light at first, and around the heart. */
+const SPARSE = 0.03;
+const AROUND = 0.12;
 /** When each part of the picture's way to the code ends, in ms after the start screen has gone. */
-const DENSER_MS = 600;
-const TO_HEART_MS = DENSER_MS + 300;
+const SPARSE_MS = 500;
+const TO_HEART_MS = SPARSE_MS + 400;
 const HEART_MS = TO_HEART_MS + 500;
-const CODE_MS = HEART_MS + 600;
+const CODE_MS = HEART_MS + 700;
 /** How long one scramble shows. */
 const SCRAMBLE_MS = 80;
 
@@ -424,10 +424,10 @@ const inHeart = (x: number, y: number, size: number) => {
 };
 
 /**
- * c38: what shows before the QR code: a few light squares, denser with every
- * scramble, a heart, and then the code's own squares, one after the other. One
- * pixel a square, which the page enlarges. By the clock, so a busy page skips
- * steps rather than running late.
+ * c38: what shows before the QR code, which only ever gets lighter: a few light
+ * squares on black, more with every scramble, a light heart among them, and then
+ * the code's own squares, the heart's last. One pixel a square, which the page
+ * enlarges. By the clock, so a busy page skips steps rather than running late.
  */
 function Scramble({ data, onDone }: { data: boolean[][]; onDone: () => void }) {
   const canvas = React.useRef<HTMLCanvasElement>(null);
@@ -444,35 +444,23 @@ function Scramble({ data, onDone }: { data: boolean[][]; onDone: () => void }) {
       Math.random(),
     ]);
     const draw = (ms: number) => {
-      const noise = (share: number): Colour =>
-        Math.random() < share ? LIGHT : BLACK;
-      const full = DENSITIES[DENSITIES.length - 1];
+      /** How far a part of the way has come; whole in its last scramble. */
+      const part = (from: number, to: number) =>
+        Math.min(1, Math.max(0, (ms - from) / (to - from - SCRAMBLE_MS)));
+      const heart = part(SPARSE_MS, TO_HEART_MS);
+      const code = part(HEART_MS, CODE_MS);
+      const share =
+        SPARSE + (AROUND - SPARSE) * part(0, SPARSE_MS) + (0.5 - AROUND) * code;
       for (let y = 0; y < size; y++)
         for (let x = 0; x < size; x++) {
           const [a, b] = turns[y * size + x];
-          const heart = inHeart(x, y, size) ? HEART : BLACK;
+          const held = inHeart(x, y, size);
           let colour: Colour;
-          if (ms < DENSER_MS)
-            colour = noise(
-              DENSITIES[Math.floor((ms / DENSER_MS) * DENSITIES.length)]
-            );
-          else if (ms < TO_HEART_MS)
-            colour =
-              a < (ms - DENSER_MS) / (TO_HEART_MS - DENSER_MS - SCRAMBLE_MS)
-                ? heart
-                : noise(full);
-          else if (ms < HEART_MS) colour = heart;
-          else {
-            const part = (ms - HEART_MS) / (CODE_MS - HEART_MS - SCRAMBLE_MS);
-            colour =
-              b < part * 1.4 - 0.4
-                ? data[y][x]
-                  ? DARK
-                  : LIGHT
-                : a < part * 2
-                  ? noise(full)
-                  : heart;
-          }
+          // The heart's squares land in the last two thirds of the code's part.
+          if (code > (held ? 0.35 + 0.65 * b : b))
+            colour = data[y][x] ? DARK : LIGHT;
+          else if (held && a <= heart) colour = LIGHT;
+          else colour = Math.random() < share ? LIGHT : BLACK;
           image.data.set([...colour, 255], (y * size + x) * 4);
         }
       context.putImageData(image, 0, 0);
@@ -486,9 +474,8 @@ function Scramble({ data, onDone }: { data: boolean[][]; onDone: () => void }) {
       const ms = start ? now - start : 0;
       if (ms >= CODE_MS) return done.current();
       const turn = Math.floor((start ? ms : now) / SCRAMBLE_MS);
-      const still = ms >= TO_HEART_MS && ms < HEART_MS;
-      // The heart needs drawing once; before the start, a calmer turn will do.
-      const key = still ? -2 : waits ? Math.floor(turn / 2) : turn;
+      // Before the start, a calmer turn will do.
+      const key = waits ? Math.floor(turn / 2) : turn;
       if (key !== drawn) draw(ms);
       drawn = key;
       frame = requestAnimationFrame(step);
@@ -501,7 +488,7 @@ function Scramble({ data, onDone }: { data: boolean[][]; onDone: () => void }) {
   );
 }
 
-/** c38: the code's QR code, which comes out of scrambles and a heart on TVs. Keyed by the code. */
+/** c38: the code's QR code, which comes out of a scramble and a heart on TVs. Keyed by the code. */
 function CodeQr({ code }: { code: string }) {
   const { data, d } = React.useMemo(() => {
     const { data } = encode(`https://c38.net/code?c=${code}`, {
