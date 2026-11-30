@@ -29,6 +29,7 @@ import {
 import {
   currentServer,
   enterServer,
+  findServer,
   leaveServer,
   sameServer,
   savedServers,
@@ -129,6 +130,9 @@ function Served() {
   return <Session base={base} />;
 }
 
+/** c38: where a first start signs in, looked up as if it were typed. */
+const HOME_SERVER = 'https://c38.net';
+
 /** Picks a server first; changing server comes back here without a reload. */
 function Standalone() {
   const queryClient = useQueryClient();
@@ -164,6 +168,22 @@ function Standalone() {
     [base, choose, leave]
   );
   const askAll = React.useCallback(() => setPicking(true), []);
+
+  // With no server saved, straight to c38's sign-in; the list if it can't be reached.
+  const [finding, setFinding] = React.useState(
+    () => !base && !savedServers().length
+  );
+  React.useEffect(() => {
+    if (!finding || linked) return;
+    let live = true;
+    findServer(HOME_SERVER)
+      .then((server) => live && choose(server))
+      .catch(() => undefined)
+      .finally(() => live && setFinding(false));
+    return () => {
+      live = false;
+    };
+  }, [finding, linked, choose]);
 
   const from = base ? serverAddress(base) : '';
   const adding = asking ? serverAddress(asking) : '';
@@ -226,7 +246,11 @@ function Standalone() {
     <>
       <AnimatePresence mode="wait">
         <motion.div
-          key={picking && base ? 'picker' : (base ?? 'servers')}
+          key={
+            picking && base
+              ? 'picker'
+              : (base ?? (finding && !linked ? 'finding' : 'servers'))
+          }
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -242,6 +266,8 @@ function Standalone() {
               changeServer={leave}
               askAll={pickerServers(base).length > 0 ? askAll : undefined}
             />
+          ) : finding && !linked ? (
+            <LoadingOverlay />
           ) : (
             <ServerInfoProvider value={NO_SERVER_INFO}>
               <ServersPage key={linked} onChoose={choose} address={linked} />
