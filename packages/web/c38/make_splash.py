@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Writes the c38 start screen into index.html, between its c38-splash markers, and arrived.svg.
+"""Writes the c38 start screen into index.html, between its c38-splash markers.
 
 The wordmark of c38's design system: the empty frame, as Android's own start screen shows it, then letters drop in
 one after the other as random signs and keep shuffling until the page is ready. Then c, 3, 8 lock, a soft glow comes
-and the wordmark moves to the sign-in's logo (lib/splash.ts), where arrived.svg stands: the same wordmark, still.
+and the wordmark falls onto the sign-in's logo, whatever the server's CSS shows there (lib/splash.ts).
 While it loads only transform and opacity animate; the glow and the colour flash wait until then.
 
     python make_splash.py <path to the c38 repo>
@@ -23,7 +23,7 @@ WM = """        box-sizing: border-box;
         width: 2.16em;
         height: 1.242em;
         padding: calc((1.242em - 0.12em - 1em) / 2) 0 0 0.18em;
-        border: 0.06em solid #ffa630;
+        border: 0.06em solid transparent;
         color: #ffa630;
 """
 
@@ -46,6 +46,9 @@ STYLE = """      @font-face {
       .wm {
 WM        font: 600 calc(var(--splash-size, 288px) * 0.26667) / 1 'c38 mono', ui-monospace, monospace;
       }
+      /* The frame: a layer of its own, as it stretches onto the sign-in logo's while the letters only spread. */
+      .wm { position: relative; }
+      .wm-frame { position: absolute; inset: -0.06em; box-sizing: border-box; border: 0.06em solid #ffa630; }
       .wm-ch { display: inline-block; position: relative; width: 0.56em; height: 1em; overflow: hidden; }
       .wm-fall, .wm-strip { display: block; }
       /* One letter high, so that its drop moves a window, not the column of signs in it. */
@@ -83,6 +86,7 @@ MARKUP = """        <span class="wm">
           <span class="wm-ch"><span class="wm-fall"><span class="wm-strip"></span></span><span class="wm-land"><b>c</b><i>c</i></span></span>
           <span class="wm-ch"><span class="wm-fall"><span class="wm-strip"></span></span><span class="wm-land"><b>3</b><i>3</i></span></span>
           <span class="wm-ch"><span class="wm-fall"><span class="wm-strip"></span></span><span class="wm-land"><b>8</b><i>8</i></span></span>
+          <span class="wm-frame"></span>
         </span>
         <span class="wm-glow"></span>
 """
@@ -102,7 +106,7 @@ SCRIPT = """        // The letters drop into the empty frame and shuffle until l
               strip.appendChild(span);
             });
           }
-          [].forEach.call(word.children, function (ch) {
+          [].forEach.call(word.querySelectorAll('.wm-ch'), function (ch) {
             var row = [];
             for (var k = 0; k < 12; k++) row.push(POOL.charAt(Math.floor(Math.random() * POOL.length)));
             row.push(row[0]);
@@ -126,24 +130,12 @@ SCRIPT = """        // The letters drop into the empty frame and shuffle until l
         })();
 """
 
-# The still wordmark for the sign-in's logo box (21rem x 15.5rem in the server's CSS): the same one, its frame 100 wide.
-ARRIVED = """<svg xmlns="http://www.w3.org/2000/svg" width="216" height="160" viewBox="0 0 216 160"><title>c38</title><foreignObject x="0" y="0" width="216" height="160"><div xmlns="http://www.w3.org/1999/xhtml" style="width:216px;height:160px;display:grid;place-items:center"><style><![CDATA[
-@font-face { font-family: 'c38 mono'; src: url('data:font/woff2;base64,FONT') format('woff2'); font-weight: 600; }
-.wm {
-WM        font: 600 46.296px / 1 'c38 mono', monospace;
-}
-.wm > span { display: inline-block; width: 0.56em; height: 1em; overflow: hidden; }
-]]></style><span class="wm"><span>c</span><span>3</span><span>8</span></span></div></foreignObject></svg>
-""".replace("FONT", font).replace("WM        font", WM + "        font")
-
-
 def block(text, name, body):
     marks = f"<!-- c38-{name} -->", f"<!-- /c38-{name} -->"
     return re.sub(re.escape(marks[0]) + ".*?" + re.escape(marks[1]), lambda _: f"{marks[0]}\n{body}      {marks[1]}",
                   text, flags=re.S)
 
 
-(HERE / "arrived.svg").write_text(ARRIVED, encoding="utf-8", newline="\n")
 page = HERE.parent / "index.html"
 text = page.read_text(encoding="utf-8")
 assert "<!-- c38-markup -->" in text and "<!-- c38-style -->" in text and "/* c38-script */" in text
