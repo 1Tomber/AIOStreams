@@ -132,6 +132,8 @@
       }
       .wm-ch { display: inline-block; width: 0.56em; height: 1em; overflow: hidden; }
       .wm-fall, .wm-strip { display: block; }
+      /* One letter high, so that its drop moves a window, not the column of signs in it. */
+      .wm-fall { height: 1em; overflow: hidden; }
       .wm-strip > span { display: block; height: 1em; line-height: 1em; color: #aba391; }
       .wm-run .wm-fall { animation: wm-drop 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
       .wm-run .wm-ch:nth-child(1) .wm-fall { animation-delay: 0.15s; }
