@@ -418,6 +418,47 @@ const CodeQr = ({ code }: { code: string }) => {
     </svg>
   );
 };
+/** c38: the signs a digit shuffles through before it locks, as index.html's wordmark does. */
+const SIGNS = '0123456789abcdefhkrxz#%&*+=?';
+
+/** c38: one digit of the code, deciphered in its square on TVs; before.css has the timing. */
+function CodeCell({ digit }: { digit: string }) {
+  const [signs, setSigns] = React.useState(() => {
+    if (
+      !currentHost().tv ||
+      matchMedia('(prefers-reduced-motion: reduce)').matches
+    )
+      return null;
+    const row = Array.from(
+      { length: 12 },
+      () => SIGNS[Math.floor(Math.random() * SIGNS.length)]
+    );
+    return [...row, row[0]];
+  });
+  return (
+    <span>
+      {signs && (
+        <s aria-hidden>
+          <u>
+            {signs.map((sign, i) => (
+              <span key={i}>{sign}</span>
+            ))}
+          </u>
+        </s>
+      )}
+      <b
+        data-digit={digit}
+        onAnimationEnd={(e) => {
+          // Landed, so the signs' endless shuffle can go.
+          if (e.animationName === 'c38-land') setSigns(null);
+        }}
+      >
+        {digit}
+      </b>
+    </span>
+  );
+}
+
 /** c38: an expired code is replaced by itself this long after a key or tap, so a forgotten TV stops asking. */
 const FETCH_CODES_MS = 60 * 60_000;
 /** One gone sooner than this is the server's trouble, which asking again and again would only add to. */
@@ -535,9 +576,7 @@ function QuickConnectPage({
               {isC38(client) && request.data.Code ? (
                 <span data-c38="code-cells">
                   {[...request.data.Code].map((digit, i) => (
-                    <span key={i}>
-                      <b key={request.data.Code}>{digit}</b>
-                    </span>
+                    <CodeCell key={`${request.data.Code}${i}`} digit={digit} />
                   ))}
                 </span>
               ) : (

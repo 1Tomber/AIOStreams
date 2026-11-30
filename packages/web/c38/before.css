@@ -368,29 +368,90 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
     counter(c38-sec, decimal-leading-zero);
 }
 
-/* The digits drop into their squares from left to right, once the start screen's wordmark has reached the logo. Only
-   transform moves, which the graphics side does by itself. */
-@keyframes c38-digit {
-  from {
-    transform: translateY(-1.6em);
-  }
-  70% {
-    transform: translateY(0.06em);
-  }
+/* The code deciphers as the start screen's wordmark does (c38/make_splash.py): every square shuffles, and once the
+   wordmark has reached the logo, the digits lock from left to right. Only transform and opacity animate, which the
+   graphics side does by itself. */
+@keyframes c38-shuffle {
   to {
-    transform: none;
+    transform: translateY(-12em);
   }
 }
 
+@keyframes c38-out {
+  to {
+    transform: translateY(1.6em);
+  }
+}
+
+@keyframes c38-land {
+  from {
+    transform: translateY(-1.6em);
+  }
+}
+
+@keyframes c38-flash {
+  from {
+    opacity: 1;
+  }
+}
+
+[data-c38='code-cells'] s {
+  display: block;
+  height: 1em;
+  overflow: clip;
+  text-decoration: none;
+}
+
+[data-c38='code-cells'] u {
+  display: block;
+  text-decoration: none;
+  animation: c38-shuffle calc(1.1s + 0.07s * var(--c38-at, 0)) steps(12)
+    infinite;
+}
+
+[data-c38='code-cells'] u > span {
+  display: block;
+  height: 1em;
+  line-height: 1em;
+  color: #aba391;
+}
+
+[data-tv] [data-c38='code-cells'] > span > * {
+  grid-area: 1 / 1;
+}
+
+[data-tv] [data-c38='code-cells'] b {
+  position: relative;
+}
+
 @media not (prefers-reduced-motion: reduce) {
-  [data-tv] [data-c38='code-cells'] b {
-    animation: c38-digit 0.32s cubic-bezier(0.25, 0.7, 0.35, 1)
-      calc(0.1s * var(--c38-at, 0)) backwards;
+  [data-tv] [data-c38='code-cells'] > span {
+    --c38-lock: calc(0.4s + 0.18s * var(--c38-at, 0));
   }
 
-  html:has(#splash)[data-tv] [data-c38='code-cells'] b {
-    animation: none;
-    transform: translateY(-1.6em);
+  [data-tv] [data-c38='code-cells'] s {
+    animation: c38-out 0.18s ease-in var(--c38-lock) forwards;
+  }
+
+  [data-tv] [data-c38='code-cells'] b {
+    animation: c38-land 0.18s ease-out var(--c38-lock) backwards;
+  }
+
+  [data-tv] [data-c38='code-cells'] b::after {
+    content: attr(data-digit);
+    position: absolute;
+    inset: 0;
+    color: #fff1d9;
+    opacity: 0;
+    animation: c38-flash 0.5s ease-out calc(var(--c38-lock) + 0.1s) backwards;
+  }
+
+  html:has(#splash)[data-tv] [data-c38='code-cells'] :is(s, b) {
+    animation-play-state: paused;
+  }
+
+  html:has(#splash)[data-tv] [data-c38='code-cells'] b::after {
+    animation-play-state: paused;
   }
 
   [data-c38='code-cells'] > :nth-child(2) {
