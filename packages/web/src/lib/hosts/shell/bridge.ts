@@ -104,6 +104,8 @@ export type ShellMessage =
       devices: { name: string; description: string }[] | null;
     }
   | { type: 'fullscreen'; value: boolean }
+  /** c38: a screensaver began or ended over the app. */
+  | { type: 'dreaming'; value: boolean }
   | { type: 'pip'; value: boolean }
   /** A tap on the small video, a drag of it starting, where it is as it drags, or where it let go, in the page's pixels. */
   | { type: 'player-frame'; event: 'tap' | 'grabbed' }

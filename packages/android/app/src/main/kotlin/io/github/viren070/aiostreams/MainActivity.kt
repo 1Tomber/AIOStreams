@@ -78,6 +78,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var player: PlayerChannel
     private lateinit var downloads: DownloadChannel
     private lateinit var updater: Updater
+    private lateinit var dreams: Dreams
     private lateinit var pip: PictureInPicture
     private lateinit var mini: MiniPlayer
     private lateinit var focus: AudioFocus
@@ -218,6 +219,12 @@ class MainActivity : ComponentActivity() {
         Engines.send = { json -> runOnUiThread { page.send(json) } }
         Engines.start(this)
         updater = Updater(this, ::askForNotifications) { page.send(it) }
+        dreams = Dreams(this) { began ->
+            page.send(buildJsonObject {
+                put("type", "dreaming")
+                put("value", began)
+            })
+        }
         pip = PictureInPicture(this, playback.stage)
         focus = AudioFocus(
             this,
@@ -778,6 +785,7 @@ class MainActivity : ComponentActivity() {
         if (::frameRates.isInitialized) frameRates.release()
         if (!started) return super.onDestroy()
         updater.release()
+        dreams.release()
         voice.release()
         Downloads.queue(this).send = null
         Engines.send = null

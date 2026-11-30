@@ -15,6 +15,7 @@ import { useLatest } from '@/hooks/use-latest';
 import { forgetSavedUser, forgetUser, savedUser, saveUser } from '@/lib/cache';
 import { watchServer } from './connection';
 import { isIdle, noteActive } from './idle';
+import { appBridge } from '@/lib/hosts/shell/bridge';
 import { startOver } from '@/lib/paths';
 import { startPath } from '@/lib/start-page';
 import type {
@@ -68,7 +69,6 @@ const lastUserKey = (base: string) => `aiostreams-web-last-user:${base}`;
 const leftKey = (base: string) => `aiostreams-web-left-user:${base}`;
 /** Picked on the shared picker, so its launch doesn't ask again. */
 const pickedKey = (base: string) => `aiostreams-web-picked-user:${base}`;
-const AWAY_MS = 30 * 60_000;
 
 /** c38: away for half an hour, its user needs their PIN to come back, as if they had left for the picker. */
 function lockIdle(base: string): boolean {
@@ -418,34 +418,8 @@ export function useSessionPhase(base: string, askAll?: () => void) {
     await (users ? pick(proof, users) : askShared());
   }, [base, phase, pick, askAll, askShared]);
 
-  // Back after a while away counts as opening the app.
+  // c38: the lock below replaces upstream's question after half an hour away.
   const latest = useLatest({ phase, pick, askWho, askAll, askShared });
-  React.useEffect(() => {
-    let hiddenAt = 0;
-    const onVisibility = () => {
-      if (document.hidden) return void (hiddenAt = Date.now());
-      const away = hiddenAt > 0 && Date.now() - hiddenAt >= AWAY_MS;
-      hiddenAt = 0;
-      const { phase, pick, askWho, askAll, askShared } = latest.current;
-      // The lock below asks then, for the PIN too.
-      if (isIdle(base)) return;
-      if (
-        !away ||
-        phase.kind !== 'ready' ||
-        location.hash.startsWith('#/play/')
-      )
-        return;
-      if (askAll) {
-        if (settings.account.askWho.read()) void askShared();
-        return;
-      }
-      void askWho(phase.client, false).then(
-        (users) => users && pick(phase.client, users, phase.user)
-      );
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => document.removeEventListener('visibilitychange', onVisibility);
-  }, [latest, base]);
 
   // c38: half an hour after leaving the app it asks who is watching, their PIN
   // too. Open on the screen, whatever it shows, it doesn't count down. Until
@@ -454,8 +428,10 @@ export function useSessionPhase(base: string, askAll?: () => void) {
   React.useEffect(() => {
     if (!usedBy) return;
     let asking = false;
+    let dreaming = false;
     const lock = () => {
-      if (asking || document.hidden || !lockIdle(base)) return false;
+      if (asking || dreaming || document.hidden || !lockIdle(base))
+        return false;
       asking = true;
       const { phase, pick, askWho, askAll, askShared } = latest.current;
       if (phase.kind !== 'ready') return false;
@@ -470,11 +446,18 @@ export function useSessionPhase(base: string, askAll?: () => void) {
       return true;
     };
     const here = () => {
-      if (!document.hidden && !lock() && !asking) noteActive(base);
+      // A screensaver over the app is still in it.
+      if (dreaming) noteActive(base);
+      else if (!document.hidden && !lock() && !asking) noteActive(base);
     };
     here();
+    const unsubscribe = appBridge()?.subscribe((m) => {
+      if (m.type !== 'dreaming') return;
+      if (!isIdle(base) || dreaming) noteActive(base);
+      dreaming = m.value;
+    });
     const onInput = (e: Event) => {
-      if (!asking && !isIdle(base)) return;
+      if (dreaming || (!asking && !isIdle(base))) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       lock();
@@ -491,6 +474,7 @@ export function useSessionPhase(base: string, askAll?: () => void) {
     document.addEventListener('visibilitychange', onShown);
     return () => {
       clearInterval(timer);
+      unsubscribe?.();
       for (const type of inputs)
         window.removeEventListener(type, onInput, { capture: true });
       document.removeEventListener('visibilitychange', onShown);
