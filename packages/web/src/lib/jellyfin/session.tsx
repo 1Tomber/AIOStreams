@@ -14,6 +14,7 @@ import { settings, syncPreferences } from '@/lib/settings';
 import { useLatest } from '@/hooks/use-latest';
 import { forgetSavedUser, forgetUser, savedUser, saveUser } from '@/lib/cache';
 import { watchServer } from './connection';
+import { isIdle, noteActive } from './idle';
 import { startOver } from '@/lib/paths';
 import { startPath } from '@/lib/start-page';
 import type {
@@ -69,7 +70,17 @@ const leftKey = (base: string) => `aiostreams-web-left-user:${base}`;
 const pickedKey = (base: string) => `aiostreams-web-picked-user:${base}`;
 const AWAY_MS = 30 * 60_000;
 
+/** c38: left idle, its user needs their PIN to come back, as if they had left for the picker. */
+function lockIdle(base: string): boolean {
+  const stored = readCredentials(base);
+  if (!stored || !isIdle(base)) return false;
+  storage.set(leftKey(base), stored.userId);
+  storage.remove(pickedKey(base));
+  return true;
+}
+
 export function asksWho(base: string): boolean {
+  lockIdle(base);
   const stored = readCredentials(base);
   if (!stored || storage.get<string>(pickedKey(base)) === stored.userId)
     return false;
@@ -112,6 +123,7 @@ export async function enterOn(
   }
   storage.set(lastUserKey(base), userId);
   storage.remove(leftKey(base));
+  noteActive(base);
   storage.set(pickedKey(base), userId);
   return stored.userId !== userId;
 }
@@ -174,6 +186,7 @@ export function useSessionPhase(base: string, askAll?: () => void) {
       });
       storage.set(lastUserKey(base), user.Id);
       storage.remove(leftKey(base));
+      noteActive(base);
       saveUser(base, user);
       setPhase({
         kind: 'ready',
@@ -226,9 +239,15 @@ export function useSessionPhase(base: string, askAll?: () => void) {
       const users = await proof
         .get<PickableUser[]>('/AIOStreams/Users')
         .catch(() => null);
+      // Left idle, a lone user without a PIN comes straight back.
+      if (left && users?.length === 1 && !users[0].needs) {
+        storage.remove(leftKey(base));
+        noteActive(base);
+        return null;
+      }
       return users && (left || users.length > 1) ? users : null;
     },
-    []
+    [base]
   );
 
   /** Takes the only user or the last one used, and asks otherwise. */
@@ -275,6 +294,7 @@ export function useSessionPhase(base: string, askAll?: () => void) {
         const client = anonymous.withToken(stored.token);
         // Opens with the saved user at once; the server's answer replaces it.
         const saved = savedUser(base, stored.userId);
+        lockIdle(base);
         const left = storage.get<string>(leftKey(base)) === stored.userId;
         const mayAsk = asksWho(base);
         storage.remove(pickedKey(base));
@@ -407,6 +427,8 @@ export function useSessionPhase(base: string, askAll?: () => void) {
       const away = hiddenAt > 0 && Date.now() - hiddenAt >= AWAY_MS;
       hiddenAt = 0;
       const { phase, pick, askWho, askAll, askShared } = latest.current;
+      // The idle lock below asks then, for the PIN too.
+      if (isIdle(base)) return;
       if (
         !away ||
         phase.kind !== 'ready' ||
@@ -423,7 +445,49 @@ export function useSessionPhase(base: string, askAll?: () => void) {
     };
     document.addEventListener('visibilitychange', onVisibility);
     return () => document.removeEventListener('visibilitychange', onVisibility);
-  }, [latest]);
+  }, [latest, base]);
+
+  // c38: half an hour without watching or using the app, and it asks who is
+  // watching, their PIN too. The key that ends the break does nothing else.
+  const usedBy = phase.kind === 'ready' ? phase.user.Id : null;
+  React.useEffect(() => {
+    if (!usedBy) return;
+    let asking = false;
+    const lock = () => {
+      if (asking || document.hidden || !lockIdle(base)) return false;
+      asking = true;
+      const { phase, pick, askWho, askAll, askShared } = latest.current;
+      if (phase.kind !== 'ready') return false;
+      if (askAll) void askShared();
+      else
+        void askWho(phase.client, true)
+          .then((users) =>
+            users ? pick(phase.client, users) : noteActive(base)
+          )
+          .catch(() => undefined)
+          .finally(() => (asking = false));
+      return true;
+    };
+    if (!isIdle(base)) noteActive(base);
+    const onInput = (e: Event) => {
+      if (!asking && !isIdle(base)) return noteActive(base);
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      lock();
+    };
+    const onShown = () => void (document.hidden || lock());
+    const timer = setInterval(lock, 15_000);
+    const inputs = ['keydown', 'pointerdown', 'wheel'] as const;
+    for (const type of inputs)
+      window.addEventListener(type, onInput, { capture: true, passive: false });
+    document.addEventListener('visibilitychange', onShown);
+    return () => {
+      clearInterval(timer);
+      for (const type of inputs)
+        window.removeEventListener(type, onInput, { capture: true });
+      document.removeEventListener('visibilitychange', onShown);
+    };
+  }, [usedBy, base, latest]);
 
   const signOut = React.useCallback(async () => {
     await startOver(startPath());
