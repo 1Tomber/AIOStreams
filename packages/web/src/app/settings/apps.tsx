@@ -38,7 +38,7 @@ import {
 import { useServerInfo } from '@/lib/jellyfin/server-info';
 import { SettingsCard, SettingsRow } from './_components/settings-card';
 
-function UpdatesCard() {
+function UpdatesCard({ channels = true }: { channels?: boolean }) {
   const [setting, setSetting] = useSetting(settings.app.updateChannel);
   const update = useUpdateState();
   const channel =
@@ -47,16 +47,18 @@ function UpdatesCard() {
   const button = 'w-full rounded-full sm:w-auto';
   return (
     <SettingsCard name="updates" title={t`Updates`} holds="local">
-      <Select
-        label={t`Channel`}
-        help={t`Nightly builds come from every change, ahead of releases, and can break.`}
-        options={[
-          { value: 'stable', label: t`Stable` },
-          { value: 'nightly', label: t`Nightly` },
-        ]}
-        value={channel}
-        onValueChange={(v) => setSetting(v as 'stable' | 'nightly')}
-      />
+      {channels && (
+        <Select
+          label={t`Channel`}
+          help={t`Nightly builds come from every change, ahead of releases, and can break.`}
+          options={[
+            { value: 'stable', label: t`Stable` },
+            { value: 'nightly', label: t`Nightly` },
+          ]}
+          value={channel}
+          onValueChange={(v) => setSetting(v as 'stable' | 'nightly')}
+        />
+      )}
       <SettingsRow label={t`Status`} help={updateStatus(update)}>
         {update?.state === 'ready' ? (
           <Button intent="white" className={button} onClick={applyUpdate}>
@@ -280,7 +282,7 @@ export function AndroidSection() {
   return (
     <>
       <RendererCard />
-      <UpdatesCard />
+      <UpdatesCard channels={false} />
       <SettingsCard name="troubleshooting" title={t`Troubleshooting`}>
         <DiagnosticsRow />
       </SettingsCard>
