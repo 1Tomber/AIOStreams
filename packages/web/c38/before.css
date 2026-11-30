@@ -132,7 +132,7 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
   [data-ui='brand-logo'] {
   width: 26rem;
   height: 19.2rem;
-  margin-block: -5.4rem -3.9rem;
+  margin-block: -5.6rem -5rem;
 }
 
 [data-tv]
@@ -186,7 +186,7 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
   > p:nth-of-type(2) {
   grid-area: wait;
   justify-self: center;
-  margin-block-end: 1.75rem;
+  margin-block-end: 1.25rem;
   font-size: 1.125rem;
 }
 
@@ -197,7 +197,7 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
   grid-area: code;
   justify-self: center;
   height: auto;
-  margin-block: 0.25rem 1rem;
+  margin-block: 0 0.75rem;
 }
 
 [data-tv]
@@ -205,7 +205,7 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
   [data-ui='auth-card']:has([data-c38='code-qr'])
   > [data-c38='code-qr'] {
   grid-area: qr;
-  width: 17rem;
+  width: 16.5rem;
   align-self: start;
 }
 
@@ -227,7 +227,7 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
 
 [data-tv] [data-name='quick-connect'] [data-c38='code-cells'] {
   gap: 0.5rem;
-  font-size: 3.25rem;
+  font-size: 4.75rem;
   letter-spacing: 0;
 }
 
