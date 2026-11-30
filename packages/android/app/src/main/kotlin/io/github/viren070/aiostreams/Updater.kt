@@ -114,7 +114,8 @@ class Updater(
     private fun check(requested: String?) = worker.execute {
         // A build the release workflow didn't sign can't take its updates.
         if (BuildConfig.DEBUG) return@execute report("off")
-        if (requested != null && requested != channel) {
+        // c38 has one channel: a stored "nightly" would point at a folder that is not there.
+        if (requested == "stable" && requested != channel) {
             channel = requested
             ready = null
         }
