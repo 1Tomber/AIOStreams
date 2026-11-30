@@ -3,6 +3,7 @@ import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { AnimatePresence, LayoutGroup, motion, useAnimate } from 'motion/react';
+import { encode } from 'uqr';
 import { BiLockAlt } from 'react-icons/bi';
 import { Button } from '@aiostreams/ui/button';
 import { TextInput } from '@aiostreams/ui/text-input';
@@ -387,6 +388,35 @@ export function publicAvatar(
 }
 
 const QUICK_CONNECT_POLL_MS = 3000;
+
+/** c38: the code as a QR code to c38.net/code, which fills it in there. */
+const CodeQr = ({ code }: { code: string }) => {
+  const { d, size } = React.useMemo(() => {
+    const { data } = encode(`https://c38.net/code?c=${code}`, {
+      ecc: 'M',
+      border: 2,
+    });
+    let d = '';
+    data.forEach((row, y) =>
+      row.forEach((dark, x) => {
+        // eslint-disable-next-line lingui/no-unlocalized-strings -- SVG path data
+        if (dark) d += `M${x} ${y}h1v1h-1z`;
+      })
+    );
+    return { d, size: data.length };
+  }, [code]);
+  return (
+    <svg
+      viewBox={`0 0 ${size} ${size}`}
+      shapeRendering="crispEdges"
+      role="img"
+      aria-label={code}
+    >
+      <rect width={size} height={size} fill="#f0e8d6" />
+      <path d={d} fill="#12110f" />
+    </svg>
+  );
+};
 /** c38: an expired code is replaced by itself this long after a key or tap, so a forgotten TV stops asking. */
 const FETCH_CODES_MS = 60 * 60_000;
 
@@ -469,6 +499,11 @@ function QuickConnectPage({
             ? t`Enter this code under Quick Connect in an app already signed in, or approve it on the configuration page.`
             : t`Enter this code under Quick Connect in an app already signed in to this server.`}
         </p>
+        {isC38(client) && request.data?.Code && (
+          <div data-c38="code-qr">
+            <CodeQr code={request.data.Code} />
+          </div>
+        )}
         <div className="flex h-14 items-center justify-center">
           {request.data ? (
             <span
