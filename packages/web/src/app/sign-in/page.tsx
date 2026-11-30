@@ -391,44 +391,100 @@ export function publicAvatar(
 const QUICK_CONNECT_POLL_MS = 3000;
 
 /** c38: the code as a QR code to c38.net/code, which fills it in there. */
-const CodeQr = ({ code }: { code: string }) => {
-  const { d, size } = React.useMemo(() => {
-    const { data } = encode(`https://c38.net/code?c=${code}`, {
-      ecc: 'M',
-      border: 2,
-    });
-    let d = '';
-    data.forEach((row, y) =>
-      row.forEach((dark, x) => {
+/** The SVG path that fills a QR code's dark squares. */
+const squares = (data: boolean[][]) =>
+  data
+    .map((row, y) =>
+      row
         // eslint-disable-next-line lingui/no-unlocalized-strings -- SVG path data
-        if (dark) d += `M${x} ${y}h1v1h-1z`;
-      })
-    );
-    return { d, size: data.length };
-  }, [code]);
+        .map((dark, x) => (dark ? `M${x} ${y}h1v1h-1z` : ''))
+        .join('')
+    )
+    .join('');
+
+const QR_BORDER = 2;
+/** How many scrambled patterns take turns before the code shows. */
+const QR_SCRAMBLES = 4;
+
+/** Random squares around the three corner marks, so it looks like a code but can't be read as one. */
+const scramble = (data: boolean[][]) => {
+  const size = data.length;
+  const low = QR_BORDER + 8;
+  const high = size - low;
+  return data.map((row, y) =>
+    row.map((dark, x) => {
+      const edge = Math.min(x, y, size - 1 - x, size - 1 - y) < QR_BORDER;
+      const corner =
+        (y < low && (x < low || x >= high)) || (y >= high && x < low);
+      return edge || corner ? dark : Math.random() < 0.5;
+    })
+  );
+};
+
+const QrPicture = (props: { data: boolean[][]; label?: string }) => {
+  const size = props.data.length;
+  const d = React.useMemo(() => squares(props.data), [props.data]);
   return (
     <svg
       viewBox={`0 0 ${size} ${size}`}
       shapeRendering="crispEdges"
-      role="img"
-      aria-label={code}
+      role={props.label ? 'img' : undefined}
+      aria-label={props.label}
     >
       <rect width={size} height={size} fill="#f0e8d6" />
       <path d={d} fill="#12110f" />
     </svg>
   );
 };
+
+/** c38: the code's QR code, deciphered on TVs as its digits are; before.css has the timing. Keyed by the code. */
+function CodeQr({ code }: { code: string }) {
+  const data = React.useMemo(
+    () =>
+      encode(`https://c38.net/code?c=${code}`, { ecc: 'M', border: QR_BORDER })
+        .data,
+    [code]
+  );
+  const [scrambles, setScrambles] = React.useState(() => {
+    if (!deciphers()) return null;
+    const rows = Array.from({ length: QR_SCRAMBLES }, () => scramble(data));
+    return [...rows, rows[0]];
+  });
+  return (
+    <>
+      <QrPicture data={data} label={code} />
+      {scrambles && (
+        <s
+          aria-hidden
+          style={{ '--c38-size': data.length } as React.CSSProperties}
+          onAnimationEnd={(e) => {
+            if (e.animationName === 'c38-wipe') setScrambles(null);
+          }}
+        >
+          <u>
+            <span>
+              {scrambles.map((rows, i) => (
+                <QrPicture key={i} data={rows} />
+              ))}
+            </span>
+          </u>
+        </s>
+      )}
+    </>
+  );
+}
+
+/** c38: the code and its QR code shuffle before they show on TVs, where motion isn't reduced. */
+const deciphers = () =>
+  !!currentHost().tv && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 /** c38: the signs a digit shuffles through before it locks, as index.html's wordmark does. */
 const SIGNS = '0123456789abcdefhkrxz#%&*+=?';
 
 /** c38: one digit of the code, deciphered in its square on TVs; before.css has the timing. */
 function CodeCell({ digit }: { digit: string }) {
   const [signs, setSigns] = React.useState(() => {
-    if (
-      !currentHost().tv ||
-      matchMedia('(prefers-reduced-motion: reduce)').matches
-    )
-      return null;
+    if (!deciphers()) return null;
     const row = Array.from(
       { length: 12 },
       () => SIGNS[Math.floor(Math.random() * SIGNS.length)]
@@ -557,7 +613,7 @@ function QuickConnectPage({
         </p>
         {isC38(client) && request.data?.Code && (
           <div data-c38="code-qr">
-            <CodeQr code={request.data.Code} />
+            <CodeQr key={request.data.Code} code={request.data.Code} />
           </div>
         )}
         <div
