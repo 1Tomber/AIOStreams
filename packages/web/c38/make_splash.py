@@ -2,8 +2,8 @@
 """Writes the c38 start screen into index.html, between its c38-splash markers.
 
 The wordmark of c38's design system (media/status-stream/engine/design/c38.css in the c38 repo) as the sign-in
-page deciphers it: random signs and a random three-letter word at every start, then c38. Only its roll, shiver,
-lock and glow: the noise, the beam and the power-on repaint on the main thread, which is busy while the page loads.
+page deciphers it, once per start: random signs, a random three-letter word, then c38, which stays, with a soft
+glow drifting slowly behind it (one layer, transform and opacity only). Only its roll, shiver, lock and glow: the noise, the beam and the power-on repaint on the main thread, which is busy while the page loads.
 
     python make_splash.py <path to the c38 repo>
 """
@@ -45,6 +45,20 @@ STYLE = f"""      @font-face {{
         font-weight: 600;
       }}
       .splash-logo {{ display: grid; place-items: center; }}
+      .splash-logo > * {{ grid-area: 1 / 1; }}
+      .wm-drift {{
+        width: calc(var(--splash-size, 288px) * 0.9);
+        height: calc(var(--splash-size, 288px) * 0.55);
+        background: radial-gradient(closest-side, #ffa6302e, #ffa63012 55%, transparent);
+        opacity: 0;
+        will-change: transform, opacity;
+      }}
+      /* From the landing on: drifts from side to side, slowly. */
+      .wm-roll + .wm-drift {{
+        animation: wm-in 1.5s 2.6s ease-out forwards, wm-drift 9s 2.6s ease-in-out infinite alternate;
+      }}
+      @keyframes wm-in {{ to {{ opacity: 1; }} }}
+      @keyframes wm-drift {{ from {{ transform: translateX(-14%); }} to {{ transform: translateX(14%); }} }}
       /* Sized as res/drawable/splash_logo.xml draws it, so the first frame sits on Android's own. */
       .wm {{
         box-sizing: border-box;
@@ -77,9 +91,10 @@ MARKUP = """        <span class="wm">
           <span class="wm-ch"><span class="wm-strip"><span>3</span></span></span>
           <span class="wm-ch"><span class="wm-strip"><span>8</span></span></span>
         </span>
+        <span class="wm-drift"></span>
 """
 
-SCRIPT = """        // The wordmark again and again while the page loads, each time with new signs and a new word.
+SCRIPT = """        // The wordmark once per start, with new signs and a new word, then c38 stays.
         (function () {
           var word = document.querySelector('#splash .wm');
           var POOL = '0123456789abcdefhkrxz#%&*+=<>?';
@@ -115,11 +130,9 @@ SCRIPT = """        // The wordmark again and again while the page loads, each t
           }
           function roll() {
             if (!document.getElementById('splash')) return;
-            word.classList.remove('wm-roll');
             fill();
             void word.offsetWidth;
             word.classList.add('wm-roll');
-            setTimeout(roll, 5000);
           }
           roll();
         })();
