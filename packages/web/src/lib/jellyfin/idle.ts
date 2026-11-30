@@ -3,7 +3,7 @@ import { storage } from '@/lib/storage';
 /** c38: half an hour after leaving the app it asks for the PIN again. */
 export const IDLE_MS = 30 * 60_000;
 /** The stamp is written at most this often. */
-const NOTE_EVERY_MS = 10_000;
+const NOTE_EVERY_MS = 5_000;
 
 const activeKey = (base: string) => `c38-last-active:${base}`;
 
