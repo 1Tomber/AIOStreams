@@ -1,7 +1,7 @@
 import React from 'react';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, LayoutGroup, motion, useAnimate } from 'motion/react';
 import { encode } from 'uqr';
 import { BiLockAlt } from 'react-icons/bi';
@@ -428,6 +428,8 @@ const CodeQr = ({ code }: { code: string }) => {
 const FETCH_CODES_MS = 60 * 60_000;
 /** One gone sooner than this is the server's trouble, which asking again and again would only add to. */
 const SHORTEST_CODE_MS = 60_000;
+/** One older than this is replaced before c38.net is opened with it, which may take a while to sign up on. */
+const LINK_CODE_MS = 90_000;
 
 function quickConnectError(error: Error): string {
   const { message } = error;
@@ -448,10 +450,14 @@ function QuickConnectPage({
   onChangeServer?: () => void;
 }) {
   const info = useServerInfo();
+  const queries = useQueryClient();
   const [attempt, setAttempt] = React.useState(0);
+  const newRequest = () =>
+    client.post<QuickConnectResult>('/QuickConnect/Initiate');
+  const requestKey = ['jf-quick-connect', client.base, attempt];
   const request = useQuery({
-    queryKey: ['jf-quick-connect', client.base, attempt],
-    queryFn: () => client.post<QuickConnectResult>('/QuickConnect/Initiate'),
+    queryKey: requestKey,
+    queryFn: newRequest,
     staleTime: Infinity,
     gcTime: 0,
   });
@@ -465,10 +471,39 @@ function QuickConnectPage({
       query.state.data?.Authenticated ? false : QUICK_CONNECT_POLL_MS,
     gcTime: 0,
   });
-  const approved = !!status.data?.Authenticated;
+  // c38: codes replaced while still good, as someone may be about to enter one
+  // they copied. Each is asked about until the server forgets it.
+  const [earlier, setEarlier] = React.useState<string[]>([]);
+  const before = useQueries({
+    queries: earlier.map((old) => ({
+      queryKey: ['jf-quick-connect-status', client.base, old],
+      queryFn: () =>
+        client.get<QuickConnectResult>('/QuickConnect/Connect', {
+          secret: old,
+        }),
+      refetchInterval: QUICK_CONNECT_POLL_MS,
+      gcTime: 0,
+    })),
+  });
+  const gone = earlier
+    .filter((_, i) => {
+      const why = before[i]?.error;
+      return why instanceof JellyfinError && why.status === 404;
+    })
+    .join();
+  React.useEffect(() => {
+    if (gone)
+      setEarlier((all) => all.filter((old) => !gone.split(',').includes(old)));
+  }, [gone]);
+  // Whichever is approved first signs in.
+  const approvedSecret = status.data?.Authenticated
+    ? secret
+    : (earlier.find((_, i) => before[i]?.data?.Authenticated) ?? null);
+  const approved = !!approvedSecret;
   // The server forgets a code after a while, so asking about it fails.
   const expired = status.isError;
   const [error, setError] = React.useState<string | null>(null);
+  const signingIn = React.useRef(false);
 
   // c38: a new code by itself while the screen is open. Not when the server
   // can't be reached, which would be no reason to ask for another one.
@@ -494,15 +529,20 @@ function QuickConnectPage({
       if (document.hidden) return;
       used.current = Date.now();
       if (secret) void refetch();
+      void queries.refetchQueries({
+        queryKey: ['jf-quick-connect-status', client.base],
+        predicate: (query) => query.queryKey[2] !== secret,
+        type: 'active',
+      });
     };
     document.addEventListener('visibilitychange', changed);
     return () => document.removeEventListener('visibilitychange', changed);
-  }, [secret, refetch]);
+  }, [secret, refetch, queries, client.base]);
   React.useEffect(() => {
-    if (!forgotten || error || !shown) return;
+    if (!forgotten || approved || error || !shown) return;
     if (Date.now() - codeSince < SHORTEST_CODE_MS) return;
     if (Date.now() - used.current < FETCH_CODES_MS) setAttempt((n) => n + 1);
-  }, [forgotten, error, shown, codeSince]);
+  }, [forgotten, approved, error, shown, codeSince]);
 
   // c38 on a TV: the focus rests on the code, and on "New code" while there is one.
   const startHere = React.useRef<HTMLDivElement>(null);
@@ -510,14 +550,41 @@ function QuickConnectPage({
   const offersNew = expired || request.isError || !!error;
   const startsOnCode = isC38(client) && !!currentHost().tv;
   // Where this device has a browser to sign in or up in. The portal knows the app by a code it still has.
-  const portal =
+  const hasPortal =
     isC38(client) &&
     !currentHost().tv &&
-    request.data?.Code &&
+    !!request.data?.Code &&
     !approved &&
-    !forgotten
-      ? `https://c38.net/code?c=${request.data.Code}&kind=Android`
-      : null;
+    !forgotten;
+  const opening = React.useRef(false);
+  const openPortal = async () => {
+    if (opening.current || !request.data) return;
+    opening.current = true;
+    let code = request.data.Code;
+    try {
+      if (Date.now() - codeSince > LINK_CODE_MS) {
+        const fresh = await newRequest();
+        code = fresh.Code;
+        // The new one too, should the code have run out by itself just now and another one show.
+        setEarlier((all) => [
+          ...new Set([
+            ...all,
+            ...[secret, fresh.Secret].filter((one) => one != null),
+          ]),
+        ]);
+        queries.setQueryData(requestKey, fresh);
+      }
+    } catch {
+      // The code there is has some life left, and c38.net follows the app from there.
+    } finally {
+      opening.current = false;
+    }
+    const url = `https://c38.net/code?c=${code}&kind=Android`;
+    // A slow answer outlasts the tap, without which a window can't be opened; the app hands the address on either way.
+    if (navigator.userActivation?.isActive ?? true)
+      window.open(url, '_blank', 'noopener');
+    else location.href = url;
+  };
   React.useEffect(() => {
     if (!startsOnCode) return;
     if (offersNew && newCode.current) focusOn(newCode.current);
@@ -525,9 +592,14 @@ function QuickConnectPage({
   }, [startsOnCode, offersNew]);
 
   React.useEffect(() => {
-    if (!approved || !secret) return;
-    onApproved(secret).catch((e: unknown) => setError(signInError(e)));
-  }, [approved, secret, onApproved]);
+    if (!approvedSecret || signingIn.current) return;
+    signingIn.current = true;
+    onApproved(approvedSecret).catch((e: unknown) => {
+      signingIn.current = false;
+      setEarlier((all) => all.filter((old) => old !== approvedSecret));
+      setError(signInError(e));
+    });
+  }, [approvedSecret, onApproved]);
 
   return (
     <Screen name="quick-connect">
@@ -559,6 +631,7 @@ function QuickConnectPage({
         >
           {request.data ? (
             <span
+              key={secret}
               data-ui="quick-connect-code"
               className="select-all font-mono text-4xl font-semibold tracking-[0.3em]"
             >
@@ -569,11 +642,11 @@ function QuickConnectPage({
           )}
         </div>
         {request.data && !error && (
-          <p className="text-sm text-[--muted]">
-            {expired
-              ? t`This code has expired.`
-              : approved
-                ? t`Approved. Signing in…`
+          <p key={secret} className="text-sm text-[--muted]">
+            {approved
+              ? t`Approved. Signing in…`
+              : expired
+                ? t`This code has expired.`
                 : t`Waiting for approval…`}
           </p>
         )}
@@ -597,9 +670,9 @@ function QuickConnectPage({
         )}
         <LinkRow
           links={[
-            !!portal && {
+            hasPortal && {
               label: t`Sign in or register on c38.net`,
-              onClick: () => window.open(portal, '_blank', 'noopener'),
+              onClick: () => void openPortal(),
               c38: 'portal-link',
             },
             !!onBack && { label: t`Back`, onClick: onBack },
