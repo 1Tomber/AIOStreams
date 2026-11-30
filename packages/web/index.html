@@ -119,8 +119,10 @@
       }
       /* From the landing on: drifts from side to side, slowly. */
       .wm-roll + .wm-drift {
-        animation: wm-in 1.5s 2.6s ease-out forwards, wm-drift 9s 2.6s ease-in-out infinite alternate;
+        animation: wm-in 1.5s 1.65s ease-out forwards, wm-drift 9s 1.65s ease-in-out infinite alternate;
       }
+      /* Android's own start screen is the empty frame: so is the first moment here. */
+      @keyframes wm-show { from { opacity: 0; } to { opacity: 1; } }
       @keyframes wm-in { to { opacity: 1; } }
       @keyframes wm-drift { from { transform: translateX(-14%); } to { transform: translateX(14%); } }
       /* Sized as res/drawable/splash_logo.xml draws it, so the first frame sits on Android's own. */
@@ -146,15 +148,15 @@
       .wm-strip > span { display: block; height: 1em; line-height: 1em; }
       .wm-strip > span:not(:last-child) { color: #aba391; }
       .wm-strip > span:nth-child(4) { color: #f0e8d6; }
-      .wm-roll .wm-ch:nth-child(1) { animation: c38-shiver1 3.5s both, c38-glow1 3.5s both; }
-      .wm-roll .wm-ch:nth-child(1) .wm-strip { animation: c38-roll1 3.5s both; }
-      .wm-roll .wm-ch:nth-child(1) .wm-strip > span:last-child { animation: c38-lock1 3.5s both; }
-      .wm-roll .wm-ch:nth-child(2) { animation: c38-shiver2 3.5s both, c38-glow2 3.5s both; }
-      .wm-roll .wm-ch:nth-child(2) .wm-strip { animation: c38-roll2 3.5s both; }
-      .wm-roll .wm-ch:nth-child(2) .wm-strip > span:last-child { animation: c38-lock2 3.5s both; }
-      .wm-roll .wm-ch:nth-child(3) { animation: c38-shiver3 3.5s both, c38-glow3 3.5s both; }
-      .wm-roll .wm-ch:nth-child(3) .wm-strip { animation: c38-roll3 3.5s both; }
-      .wm-roll .wm-ch:nth-child(3) .wm-strip > span:last-child { animation: c38-lock3 3.5s both; }
+      .wm-roll .wm-ch:nth-child(1) { animation: c38-shiver1 2s 0.15s both, c38-glow1 2s 0.15s both, wm-show 0.01s 0.15s both; }
+      .wm-roll .wm-ch:nth-child(1) .wm-strip { animation: c38-roll1 2s 0.15s both; }
+      .wm-roll .wm-ch:nth-child(1) .wm-strip > span:last-child { animation: c38-lock1 2s 0.15s both; }
+      .wm-roll .wm-ch:nth-child(2) { animation: c38-shiver2 2s 0.15s both, c38-glow2 2s 0.15s both, wm-show 0.01s 0.15s both; }
+      .wm-roll .wm-ch:nth-child(2) .wm-strip { animation: c38-roll2 2s 0.15s both; }
+      .wm-roll .wm-ch:nth-child(2) .wm-strip > span:last-child { animation: c38-lock2 2s 0.15s both; }
+      .wm-roll .wm-ch:nth-child(3) { animation: c38-shiver3 2s 0.15s both, c38-glow3 2s 0.15s both, wm-show 0.01s 0.15s both; }
+      .wm-roll .wm-ch:nth-child(3) .wm-strip { animation: c38-roll3 2s 0.15s both; }
+      .wm-roll .wm-ch:nth-child(3) .wm-strip > span:last-child { animation: c38-lock3 2s 0.15s both; }
 @keyframes c38-roll1 { 0% { transform: translateY(0); animation-timing-function: step-end } 14.29% { transform: translateY(0); animation-timing-function: step-end } 17.14% { transform: translateY(-1em); animation-timing-function: step-end } 20% { transform: translateY(-2em); animation-timing-function: step-end } 22.86% { transform: translateY(-3em); animation-timing-function: step-end } 43.71% { transform: translateY(-4em); animation-timing-function: step-end } 45.71% { transform: translateY(-5em); animation-timing-function: step-end } 47.71% { transform: translateY(-6em); animation-timing-function: step-end } 49.71% { transform: translateY(-7em); animation-timing-function: step-end } 51.43% { transform: translateY(-8em); animation-timing-function: step-end } 100% { transform: translateY(-8em) } }
 @keyframes c38-shiver1 { 0% { translate: 0.04em 0; animation-timing-function: step-end } 17.14% { translate: -0.05em 0; animation-timing-function: step-end } 20% { translate: 0.02em 0; animation-timing-function: step-end } 22.86% { translate: 0em 0; animation-timing-function: step-end } 43.71% { translate: -0.03em 0; animation-timing-function: step-end } 45.71% { translate: 0.03em 0; animation-timing-function: step-end } 47.71% { translate: -0.02em 0; animation-timing-function: step-end } 49.71% { translate: 0.01em 0; animation-timing-function: step-end } 51.43% { translate: 0em 0; animation-timing-function: step-end } 100% { translate: 0 0 } }
 @keyframes c38-lock1 { 0%, 51.43% { color: #fff1d9; animation-timing-function: ease-out } 74.29%, 100% { color: inherit } }
@@ -189,7 +191,7 @@
     <script>
       (function () {
         /* c38-script */
-        // The wordmark once per start, with new signs and a new word, then c38 stays.
+        // The wordmark once per start: the empty frame, new signs, a new word, then c38, which stays.
         (function () {
           var word = document.querySelector('#splash .wm');
           var POOL = '0123456789abcdefhkrxz#%&*+=<>?';
@@ -230,6 +232,15 @@
             word.classList.add('wm-roll');
           }
           roll();
+          // lib/splash.ts keeps the start screen until c38 has landed, counted from the first frame shown.
+          window.c38Landed = new Promise(function (done) {
+            setTimeout(done, 4000);
+            requestAnimationFrame(function () {
+              requestAnimationFrame(function () {
+                setTimeout(done, 1650);
+              });
+            });
+          });
         })();
         /* /c38-script */
         // In vmin, which keeps its size through a TV's later 1280 px layout.
