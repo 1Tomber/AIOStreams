@@ -391,85 +391,146 @@ export function publicAvatar(
 const QUICK_CONNECT_POLL_MS = 3000;
 
 /** c38: the code as a QR code to c38.net/code, which fills it in there. */
-/** The SVG path that fills a QR code's dark squares. */
-const squares = (data: boolean[][]) =>
-  data
-    .map((row, y) =>
-      row
-        // eslint-disable-next-line lingui/no-unlocalized-strings -- SVG path data
-        .map((dark, x) => (dark ? `M${x} ${y}h1v1h-1z` : ''))
-        .join('')
-    )
-    .join('');
+const LIGHT = [0xf0, 0xe8, 0xd6] as const;
+const DARK = [0x12, 0x11, 0x0f] as const;
+const BLACK = [0, 0, 0] as const;
+const HEART = [0xff, 0xa6, 0x30] as const;
+type Colour = readonly [number, number, number];
 
-const QR_BORDER = 2;
-/** How many scrambled patterns take turns before the code shows. */
-const QR_SCRAMBLES = 4;
+/** How much of the picture is light in each scramble before the heart. */
+const DENSITIES = [0.04, 0.1, 0.18, 0.28, 0.4, 0.52];
+/** When each part of the picture's way to the code ends, in ms after the start screen has gone. */
+const DENSER_MS = 600;
+const TO_HEART_MS = DENSER_MS + 300;
+const HEART_MS = TO_HEART_MS + 500;
+const CODE_MS = HEART_MS + 600;
+/** How long one scramble shows. */
+const SCRAMBLE_MS = 80;
 
-/** Random squares around the three corner marks, so it looks like a code but can't be read as one. */
-const scramble = (data: boolean[][]) => {
-  const size = data.length;
-  const low = QR_BORDER + 8;
-  const high = size - low;
-  return data.map((row, y) =>
-    row.map((dark, x) => {
-      const edge = Math.min(x, y, size - 1 - x, size - 1 - y) < QR_BORDER;
-      const corner =
-        (y < low && (x < low || x >= high)) || (y >= high && x < low);
-      return edge || corner ? dark : Math.random() < 0.5;
-    })
-  );
+/** The heart's rows: how far from the middle they begin and end. */
+const HEART_ROWS = [
+  [3, 6],
+  [2, 7],
+  [1, 8],
+  ...Array.from({ length: 4 }, () => [0, 8]),
+  ...Array.from({ length: 8 }, (_, i) => [0, 7 - i]),
+];
+
+/** Whether a square is in the heart in the middle of a picture `size` squares wide. */
+const inHeart = (x: number, y: number, size: number) => {
+  const row = HEART_ROWS[y - Math.floor((size - HEART_ROWS.length) / 2)];
+  const off = Math.abs(x - Math.floor(size / 2));
+  return !!row && off >= row[0] && off <= row[1];
 };
 
-const QrPicture = (props: { data: boolean[][]; label?: string }) => {
-  const size = props.data.length;
-  const d = React.useMemo(() => squares(props.data), [props.data]);
+/**
+ * c38: what shows before the QR code: a few light squares, denser with every
+ * scramble, a heart, and then the code's own squares, one after the other. One
+ * pixel a square, which the page enlarges. By the clock, so a busy page skips
+ * steps rather than running late.
+ */
+function Scramble({ data, onDone }: { data: boolean[][]; onDone: () => void }) {
+  const canvas = React.useRef<HTMLCanvasElement>(null);
+  const done = React.useRef(onDone);
+  done.current = onDone;
+  React.useEffect(() => {
+    const context = canvas.current?.getContext('2d');
+    if (!context) return done.current();
+    const size = data.length;
+    const image = context.createImageData(size, size);
+    // When each square takes its turn, in the heart and in the code.
+    const turns = Array.from({ length: size * size }, () => [
+      Math.random(),
+      Math.random(),
+    ]);
+    const draw = (ms: number) => {
+      const noise = (share: number): Colour =>
+        Math.random() < share ? LIGHT : BLACK;
+      const full = DENSITIES[DENSITIES.length - 1];
+      for (let y = 0; y < size; y++)
+        for (let x = 0; x < size; x++) {
+          const [a, b] = turns[y * size + x];
+          const heart = inHeart(x, y, size) ? HEART : BLACK;
+          let colour: Colour;
+          if (ms < DENSER_MS)
+            colour = noise(
+              DENSITIES[Math.floor((ms / DENSER_MS) * DENSITIES.length)]
+            );
+          else if (ms < TO_HEART_MS)
+            colour =
+              a < (ms - DENSER_MS) / (TO_HEART_MS - DENSER_MS - SCRAMBLE_MS)
+                ? heart
+                : noise(full);
+          else if (ms < HEART_MS) colour = heart;
+          else {
+            const part = (ms - HEART_MS) / (CODE_MS - HEART_MS - SCRAMBLE_MS);
+            colour =
+              b < part * 1.4 - 0.4
+                ? data[y][x]
+                  ? DARK
+                  : LIGHT
+                : a < part * 2
+                  ? noise(full)
+                  : heart;
+          }
+          image.data.set([...colour, 255], (y * size + x) * 4);
+        }
+      context.putImageData(image, 0, 0);
+    };
+    let start = 0;
+    let drawn = -1;
+    let frame = 0;
+    const step = (now: number) => {
+      const waits = !!document.getElementById('splash');
+      if (!start && !waits) start = now;
+      const ms = start ? now - start : 0;
+      if (ms >= CODE_MS) return done.current();
+      const turn = Math.floor((start ? ms : now) / SCRAMBLE_MS);
+      const still = ms >= TO_HEART_MS && ms < HEART_MS;
+      // The heart needs drawing once; before the start, a calmer turn will do.
+      const key = still ? -2 : waits ? Math.floor(turn / 2) : turn;
+      if (key !== drawn) draw(ms);
+      drawn = key;
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [data]);
   return (
-    <svg
-      viewBox={`0 0 ${size} ${size}`}
-      shapeRendering="crispEdges"
-      role={props.label ? 'img' : undefined}
-      aria-label={props.label}
-    >
-      <rect width={size} height={size} fill="#f0e8d6" />
-      <path d={d} fill="#12110f" />
-    </svg>
+    <canvas ref={canvas} width={data.length} height={data.length} aria-hidden />
   );
-};
+}
 
-/** c38: the code's QR code, deciphered on TVs as its digits are; before.css has the timing. Keyed by the code. */
+/** c38: the code's QR code, which comes out of scrambles and a heart on TVs. Keyed by the code. */
 function CodeQr({ code }: { code: string }) {
-  const data = React.useMemo(
-    () =>
-      encode(`https://c38.net/code?c=${code}`, { ecc: 'M', border: QR_BORDER })
-        .data,
-    [code]
-  );
-  const [scrambles, setScrambles] = React.useState(() => {
-    if (!deciphers()) return null;
-    const rows = Array.from({ length: QR_SCRAMBLES }, () => scramble(data));
-    return [...rows, rows[0]];
-  });
+  const { data, d } = React.useMemo(() => {
+    const { data } = encode(`https://c38.net/code?c=${code}`, {
+      ecc: 'M',
+      border: 2,
+    });
+    let d = '';
+    data.forEach((row, y) =>
+      row.forEach((dark, x) => {
+        // eslint-disable-next-line lingui/no-unlocalized-strings -- SVG path data
+        if (dark) d += `M${x} ${y}h1v1h-1z`;
+      })
+    );
+    return { data, d };
+  }, [code]);
+  const [scrambled, setScrambled] = React.useState(deciphers);
+  const size = data.length;
   return (
     <>
-      <QrPicture data={data} label={code} />
-      {scrambles && (
-        <s
-          aria-hidden
-          style={{ '--c38-size': data.length } as React.CSSProperties}
-          onAnimationEnd={(e) => {
-            if (e.animationName === 'c38-wipe') setScrambles(null);
-          }}
-        >
-          <u>
-            <span>
-              {scrambles.map((rows, i) => (
-                <QrPicture key={i} data={rows} />
-              ))}
-            </span>
-          </u>
-        </s>
-      )}
+      <svg
+        viewBox={`0 0 ${size} ${size}`}
+        shapeRendering="crispEdges"
+        role="img"
+        aria-label={code}
+      >
+        <rect width={size} height={size} fill="#f0e8d6" />
+        <path d={d} fill="#12110f" />
+      </svg>
+      {scrambled && <Scramble data={data} onDone={() => setScrambled(false)} />}
     </>
   );
 }
