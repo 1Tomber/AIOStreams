@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Writes the c38 start screen into index.html, between its c38-splash markers.
+"""Writes the c38 start screen into index.html, between its c38-splash markers, and arrived.svg.
 
-The wordmark of c38's design system (media/status-stream/engine/design/c38.css in the c38 repo) as the sign-in
-page deciphers it, once per start: random signs, a random three-letter word, then c38, which stays, with a soft
-glow drifting slowly behind it (one layer, transform and opacity only). Only its roll, shiver, lock and glow: the noise, the beam and the power-on repaint on the main thread, which is busy while the page loads.
+The wordmark of c38's design system: the empty frame, as Android's own start screen shows it, then letters drop in
+one after the other as random signs and keep shuffling until the page is ready. Then c, 3, 8 lock, a soft glow comes
+and the wordmark moves to the sign-in's logo (lib/splash.ts), where arrived.svg stands: the same wordmark, still.
+While it loads only transform and opacity animate; the glow and the colour flash wait until then.
 
     python make_splash.py <path to the c38 repo>
 """
@@ -14,56 +15,9 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 DESIGN = pathlib.Path(sys.argv[1]) / "media/status-stream/engine/design"
-css = (DESIGN / "c38.css").read_text(encoding="utf-8")
-PARTS = ("roll", "shiver", "lock", "glow")
-
-
-def keyframes(name):
-    start = css.index(f"@keyframes c38-{name} ")
-    depth, i = 0, start
-    while True:
-        depth += {"{": 1, "}": -1}.get(css[i], 0)
-        i += 1
-        if depth == 0 and css[i - 1] == "}":
-            break
-    # Literal colours, so the glow can run off the main thread.
-    return (css[start:i].replace("var(--flare-glow)", "#ffa630cc").replace("var(--glow)", "#ffa63052")
-            .replace("var(--flare)", "#fff1d9"))
-
-
-frames = "\n".join(keyframes(f"{p}{n}") for n in (1, 2, 3) for p in PARTS)
 font = base64.b64encode((DESIGN / "fonts/IBMPlexMono-SemiBold-latin.woff2").read_bytes()).decode()
-on = "\n".join(
-    f"""      .wm-roll .wm-ch:nth-child({n}) {{ animation: c38-shiver{n} 2s 0.15s both, c38-glow{n} 2s 0.15s both, wm-show 0.01s 0.15s both; }}
-      .wm-roll .wm-ch:nth-child({n}) .wm-strip {{ animation: c38-roll{n} 2s 0.15s both; }}
-      .wm-roll .wm-ch:nth-child({n}) .wm-strip > span:last-child {{ animation: c38-lock{n} 2s 0.15s both; }}"""
-    for n in (1, 2, 3))
 
-STYLE = f"""      @font-face {{
-        font-family: 'c38 mono';
-        src: url('data:font/woff2;base64,{font}') format('woff2');
-        font-weight: 600;
-      }}
-      .splash-logo {{ display: grid; place-items: center; }}
-      .splash-logo > * {{ grid-area: 1 / 1; }}
-      .wm-drift {{
-        width: calc(var(--splash-size, 288px) * 0.9);
-        height: calc(var(--splash-size, 288px) * 0.55);
-        background: radial-gradient(closest-side, #ffa6302e, #ffa63012 55%, transparent);
-        opacity: 0;
-        will-change: transform, opacity;
-      }}
-      /* From the landing on: drifts from side to side, slowly. */
-      .wm-roll + .wm-drift {{
-        animation: wm-in 1.5s 1.65s ease-out forwards, wm-drift 9s 1.65s ease-in-out infinite alternate;
-      }}
-      /* Android's own start screen is the empty frame: so is the first moment here. */
-      @keyframes wm-show {{ from {{ opacity: 0; }} to {{ opacity: 1; }} }}
-      @keyframes wm-in {{ to {{ opacity: 1; }} }}
-      @keyframes wm-drift {{ from {{ transform: translateX(-14%); }} to {{ transform: translateX(14%); }} }}
-      /* Sized as res/drawable/splash_logo.xml draws it, so the first frame sits on Android's own. */
-      .wm {{
-        box-sizing: border-box;
+WM = """        box-sizing: border-box;
         display: inline-flex;
         align-items: baseline;
         width: 2.16em;
@@ -71,83 +25,107 @@ STYLE = f"""      @font-face {{
         padding: calc((1.242em - 0.12em - 1em) / 2) 0 0 0.18em;
         border: 0.06em solid #ffa630;
         color: #ffa630;
-        font: 600 calc(var(--splash-size, 288px) * 0.26667) / 1 'c38 mono', ui-monospace, monospace;
-      }}
-      .wm-ch {{
-        display: inline-block;
-        width: 0.56em;
-        height: 1em;
-        overflow: hidden;
-        filter: drop-shadow(0 0 0.35em #ffa63052);
-      }}
-      .wm-strip {{ display: block; transform: translateY(-8em); }}
-      .wm-strip > span {{ display: block; height: 1em; line-height: 1em; }}
-      .wm-strip > span:not(:last-child) {{ color: #aba391; }}
-      .wm-strip > span:nth-child(4) {{ color: #f0e8d6; }}
-{on}
-{frames}
 """
+
+STYLE = """      @font-face {
+        font-family: 'c38 mono';
+        src: url('data:font/woff2;base64,FONT') format('woff2');
+        font-weight: 600;
+      }
+      .splash-logo { display: grid; place-items: center; }
+      .splash-logo > * { grid-area: 1 / 1; }
+      .wm-glow {
+        width: calc(var(--splash-size, 288px) * 0.9);
+        height: calc(var(--splash-size, 288px) * 0.55);
+        background: radial-gradient(closest-side, #ffa6302e, #ffa63012 55%, transparent);
+        opacity: 0;
+        transition: opacity 0.5s ease-out;
+      }
+      .wm-done ~ .wm-glow { opacity: 1; }
+      /* Sized as res/drawable/splash_logo.xml draws it, so the first frame sits on Android's own. */
+      .wm {
+WM        font: 600 calc(var(--splash-size, 288px) * 0.26667) / 1 'c38 mono', ui-monospace, monospace;
+      }
+      .wm-ch { display: inline-block; width: 0.56em; height: 1em; overflow: hidden; }
+      .wm-fall, .wm-strip { display: block; }
+      .wm-strip > span { display: block; height: 1em; line-height: 1em; color: #aba391; }
+      .wm-run .wm-fall { animation: wm-drop 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+      .wm-run .wm-ch:nth-child(1) .wm-fall { animation-delay: 0.15s; }
+      .wm-run .wm-ch:nth-child(2) .wm-fall { animation-delay: 0.4s; }
+      .wm-run .wm-ch:nth-child(3) .wm-fall { animation-delay: 0.65s; }
+      .wm-run .wm-strip { animation: wm-shuffle 1.1s steps(12) infinite; }
+      .wm-run .wm-ch:nth-child(2) .wm-strip { animation-duration: 1.3s; }
+      .wm-run .wm-ch:nth-child(3) .wm-strip { animation-duration: 1.2s; }
+      .wm .wm-set .wm-fall { animation: wm-land 0.18s ease-out both !important; }
+      .wm .wm-set .wm-strip { animation: none !important; }
+      .wm .wm-set .wm-strip > span { color: #ffa630; animation: wm-flash 0.5s ease-out; }
+      @keyframes wm-drop { from { transform: translateY(-1.3em); } to { transform: none; } }
+      @keyframes wm-land { from { transform: translateY(-1em); } to { transform: none; } }
+      @keyframes wm-shuffle { to { transform: translateY(-12em); } }
+      @keyframes wm-flash { from { color: #fff1d9; } }
+""".replace("FONT", font).replace("WM        font", WM + "        font")
 
 MARKUP = """        <span class="wm">
-          <span class="wm-ch"><span class="wm-strip"><span>c</span></span></span>
-          <span class="wm-ch"><span class="wm-strip"><span>3</span></span></span>
-          <span class="wm-ch"><span class="wm-strip"><span>8</span></span></span>
+          <span class="wm-ch"><span class="wm-fall"><span class="wm-strip"></span></span></span>
+          <span class="wm-ch"><span class="wm-fall"><span class="wm-strip"></span></span></span>
+          <span class="wm-ch"><span class="wm-fall"><span class="wm-strip"></span></span></span>
         </span>
-        <span class="wm-drift"></span>
+        <span class="wm-glow"></span>
 """
 
-SCRIPT = """        // The wordmark once per start: the empty frame, new signs, a new word, then c38, which stays.
+SCRIPT = """        // The letters drop into the empty frame and shuffle until lib/splash.ts asks for the reveal.
         (function () {
           var word = document.querySelector('#splash .wm');
-          var POOL = '0123456789abcdefhkrxz#%&*+=<>?';
-          var WORDS = 'lol wtf mfG omG brb afk btw hdl uPs tJa h\u00e4? 404 zzz'.split(' ');
+          var POOL = '0123456789abcdefhkrxz#%&*+=?';
           var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-          function fill() {
-            var signs = WORDS[Math.floor(Math.random() * WORDS.length)];
-            [].forEach.call(word.children, function (ch, i) {
-              var strip = ch.firstElementChild;
-              var letter = 'c38'.charAt(i);
-              var row = [];
-              var last = '';
-              for (var k = 0; k < 8; k++) {
-                if (k === 3) { row.push(signs.charAt(i)); last = signs.charAt(i); continue; }
-                var x;
-                do x = POOL.charAt(Math.floor(Math.random() * POOL.length));
-                while (x === letter || x === last);
-                row.push(x);
-                last = x;
-              }
-              row.push(letter);
-              strip.textContent = '';
-              row.forEach(function (sign) {
-                var span = document.createElement('span');
-                span.textContent = sign;
-                strip.appendChild(span);
-              });
+          var started = Date.now();
+          function set(ch, signs) {
+            var strip = ch.querySelector('.wm-strip');
+            strip.textContent = '';
+            signs.forEach(function (sign) {
+              var span = document.createElement('span');
+              span.textContent = sign;
+              strip.appendChild(span);
             });
           }
-          if (still) {
-            word.querySelectorAll('.wm-strip').forEach(function (s) { s.style.transform = 'none'; });
-            return;
-          }
-          function roll() {
-            if (!document.getElementById('splash')) return;
-            fill();
-            void word.offsetWidth;
-            word.classList.add('wm-roll');
-          }
-          roll();
-          // lib/splash.ts keeps the start screen until c38 has landed, counted from the first frame shown.
-          window.c38Landed = new Promise(function (done) {
-            setTimeout(done, 4000);
-            requestAnimationFrame(function () {
-              requestAnimationFrame(function () {
-                setTimeout(done, 1650);
-              });
-            });
+          [].forEach.call(word.children, function (ch) {
+            var row = [];
+            for (var k = 0; k < 12; k++) row.push(POOL.charAt(Math.floor(Math.random() * POOL.length)));
+            row.push(row[0]);
+            set(ch, row);
           });
+          if (!still) word.classList.add('wm-run');
+          window.c38Reveal = function () {
+            // Not before the letters have dropped in.
+            var wait = still ? 0 : Math.max(0, 1100 - (Date.now() - started));
+            return new Promise(function (done) {
+              setTimeout(function () {
+                [].forEach.call(word.children, function (ch, i) {
+                  setTimeout(function () {
+                    ch.classList.add('wm-set');
+                    set(ch, ['c38'.charAt(i)]);
+                  }, still ? 0 : i * 180);
+                });
+                setTimeout(function () {
+                  word.classList.add('wm-done');
+                  done();
+                }, still ? 0 : 2 * 180 + 300);
+              }, wait);
+            });
+          };
+          if (still) window.c38Reveal();
         })();
 """
+
+# The still wordmark for the sign-in's logo box (21rem x 15.5rem in the server's CSS): the same one, its frame 100 wide.
+ARRIVED = """<svg xmlns="http://www.w3.org/2000/svg" width="216" height="160" viewBox="0 0 216 160"><title>c38</title><foreignObject x="0" y="0" width="216" height="160"><div xmlns="http://www.w3.org/1999/xhtml" style="width:216px;height:160px;display:grid;place-items:center"><style><![CDATA[
+@font-face { font-family: 'c38 mono'; src: url('data:font/woff2;base64,FONT') format('woff2'); font-weight: 600; }
+.wm {
+WM        font: 600 46.296px / 1 'c38 mono', monospace;
+}
+.wm > span { display: inline-block; width: 0.56em; height: 1em; overflow: hidden; }
+]]></style><span class="wm"><span>c</span><span>3</span><span>8</span></span></div></foreignObject></svg>
+""".replace("FONT", font).replace("WM        font", WM + "        font")
 
 
 def block(text, name, body):
@@ -156,6 +134,7 @@ def block(text, name, body):
                   text, flags=re.S)
 
 
+(HERE / "arrived.svg").write_text(ARRIVED, encoding="utf-8", newline="\n")
 page = HERE.parent / "index.html"
 text = page.read_text(encoding="utf-8")
 assert "<!-- c38-markup -->" in text and "<!-- c38-style -->" in text and "/* c38-script */" in text
