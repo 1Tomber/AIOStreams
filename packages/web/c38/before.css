@@ -150,7 +150,7 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
     'new qr'
     'links qr';
   grid-template-rows: auto auto auto auto 1fr auto;
-  column-gap: 1.5rem;
+  column-gap: 0;
   row-gap: 0;
   width: 49rem;
   max-width: none;
@@ -207,7 +207,8 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
   [data-ui='auth-card']:has([data-c38='code-qr'])
   > [data-c38='code-qr'] {
   grid-area: qr;
-  width: 19rem;
+  width: 17.5rem;
+  margin: 0.8rem;
   align-self: start;
 }
 
@@ -329,13 +330,13 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
   margin: 0 1.75rem 1rem;
 }
 
-/* The box: behind the words and the buttons, from their first row to their last. */
+/* The box: behind the words, the buttons and the QR code. */
 [data-tv]
   [data-name='quick-connect']
   [data-ui='auth-card']:has([data-c38='code-qr'])::before {
   content: '';
   grid-row: title-start / links-end;
-  grid-column: title-start / title-end;
+  grid-column: title-start / qr-end;
   background: #000;
   border: 1px solid #3a372f;
 }
