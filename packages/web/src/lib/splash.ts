@@ -2,8 +2,6 @@ import React from 'react';
 
 /** Outlasts index.html's exit animations. */
 const EXIT_MS = 750;
-const FILL_LIMIT_MS = 4000;
-const CHECK_MS = 100;
 
 export function endSplash(): void {
   const splash = document.getElementById('splash');
@@ -17,47 +15,18 @@ export function endSplash(): void {
   }, EXIT_MS);
 }
 
-function onScreen(element: Element): boolean {
-  const r = element.getBoundingClientRect();
-  return (
-    r.width > 0 &&
-    r.bottom > 0 &&
-    r.top < innerHeight &&
-    r.right > 0 &&
-    r.left < innerWidth
-  );
+/** c38: set by index.html, resolved once its wordmark has landed. */
+declare global {
+  interface Window {
+    c38Landed?: Promise<void>;
+  }
 }
 
-function loadingOnScreen(): boolean {
-  for (const skeleton of document.querySelectorAll('.UI-Skeleton__root'))
-    if (onScreen(skeleton)) return true;
-  for (const image of document.querySelectorAll('img'))
-    if (!image.complete && onScreen(image)) return true;
-  return false;
+function endOnceLanded(): void {
+  void (window.c38Landed ?? Promise.resolve()).then(endSplash);
 }
 
-function endWhenFilled(rendered: () => boolean): void {
-  const limit = performance.now() + FILL_LIMIT_MS;
-  setTimeout(endSplash, FILL_LIMIT_MS);
-  const check = () => {
-    if (performance.now() >= limit) return;
-    if (!rendered() || loadingOnScreen())
-      return void setTimeout(check, CHECK_MS);
-    // Loaded pictures can still be decoding.
-    const shown = [...document.querySelectorAll('img')].filter(onScreen);
-    void Promise.all(
-      shown.map((image) => image.decode().catch(() => undefined))
-    ).then(endSplash);
-  };
-  check();
-}
-
-/** `rendered` holds the splash until it passes and nothing on screen is still loading. */
-export function SplashEnd({ rendered }: { rendered?: () => boolean }): null {
-  React.useEffect(() => {
-    if (rendered) endWhenFilled(rendered);
-    else endSplash();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+export function SplashEnd(): null {
+  React.useEffect(endOnceLanded, []);
   return null;
 }

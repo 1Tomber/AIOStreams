@@ -34,9 +34,9 @@ def keyframes(name):
 frames = "\n".join(keyframes(f"{p}{n}") for n in (1, 2, 3) for p in PARTS)
 font = base64.b64encode((DESIGN / "fonts/IBMPlexMono-SemiBold-latin.woff2").read_bytes()).decode()
 on = "\n".join(
-    f"""      .wm-roll .wm-ch:nth-child({n}) {{ animation: c38-shiver{n} 3.5s both, c38-glow{n} 3.5s both; }}
-      .wm-roll .wm-ch:nth-child({n}) .wm-strip {{ animation: c38-roll{n} 3.5s both; }}
-      .wm-roll .wm-ch:nth-child({n}) .wm-strip > span:last-child {{ animation: c38-lock{n} 3.5s both; }}"""
+    f"""      .wm-roll .wm-ch:nth-child({n}) {{ animation: c38-shiver{n} 2s 0.15s both, c38-glow{n} 2s 0.15s both, wm-show 0.01s 0.15s both; }}
+      .wm-roll .wm-ch:nth-child({n}) .wm-strip {{ animation: c38-roll{n} 2s 0.15s both; }}
+      .wm-roll .wm-ch:nth-child({n}) .wm-strip > span:last-child {{ animation: c38-lock{n} 2s 0.15s both; }}"""
     for n in (1, 2, 3))
 
 STYLE = f"""      @font-face {{
@@ -55,8 +55,10 @@ STYLE = f"""      @font-face {{
       }}
       /* From the landing on: drifts from side to side, slowly. */
       .wm-roll + .wm-drift {{
-        animation: wm-in 1.5s 2.6s ease-out forwards, wm-drift 9s 2.6s ease-in-out infinite alternate;
+        animation: wm-in 1.5s 1.65s ease-out forwards, wm-drift 9s 1.65s ease-in-out infinite alternate;
       }}
+      /* Android's own start screen is the empty frame: so is the first moment here. */
+      @keyframes wm-show {{ from {{ opacity: 0; }} to {{ opacity: 1; }} }}
       @keyframes wm-in {{ to {{ opacity: 1; }} }}
       @keyframes wm-drift {{ from {{ transform: translateX(-14%); }} to {{ transform: translateX(14%); }} }}
       /* Sized as res/drawable/splash_logo.xml draws it, so the first frame sits on Android's own. */
@@ -94,7 +96,7 @@ MARKUP = """        <span class="wm">
         <span class="wm-drift"></span>
 """
 
-SCRIPT = """        // The wordmark once per start, with new signs and a new word, then c38 stays.
+SCRIPT = """        // The wordmark once per start: the empty frame, new signs, a new word, then c38, which stays.
         (function () {
           var word = document.querySelector('#splash .wm');
           var POOL = '0123456789abcdefhkrxz#%&*+=<>?';
@@ -135,6 +137,15 @@ SCRIPT = """        // The wordmark once per start, with new signs and a new wor
             word.classList.add('wm-roll');
           }
           roll();
+          // lib/splash.ts keeps the start screen until c38 has landed, counted from the first frame shown.
+          window.c38Landed = new Promise(function (done) {
+            setTimeout(done, 4000);
+            requestAnimationFrame(function () {
+              requestAnimationFrame(function () {
+                setTimeout(done, 1650);
+              });
+            });
+          });
         })();
 """
 
