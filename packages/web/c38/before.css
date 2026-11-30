@@ -69,3 +69,124 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
   margin-block: -3.6rem !important;
   object-fit: contain;
 }
+
+/* The profile picker: square tiles with the name inside, no pictures, and a bigger logo. Upstream's markup as it is. */
+[data-page='sign-in'][data-name='user-picker'] > div {
+  max-width: 64rem;
+}
+
+html:root
+  [data-page='sign-in'][data-name='user-picker']
+  [data-ui='brand-logo'] {
+  content: url('./arrived.svg') !important;
+  width: 32rem !important;
+  height: 23.7rem !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin-block: -6.4rem !important;
+  object-fit: contain;
+}
+
+[data-name='user-picker'] h1 {
+  font-size: 1.25rem;
+  font-weight: 500;
+  color: #aba391;
+}
+
+[data-name='user-picker'] [data-ui='user-picker'] {
+  gap: 1.25rem;
+}
+
+[data-ui='user-picker-user'],
+[data-ui='user-picker-server-tile'] {
+  position: relative;
+  width: 11rem;
+}
+
+[data-ui='user-picker-user'] [data-focus-frame],
+[data-ui='user-picker-server-tile'] [data-focus-frame] {
+  width: 100%;
+  border-radius: 0;
+}
+
+[data-ui='user-picker-user'] [data-ui='avatar'],
+[data-ui='user-picker-server-tile'] [data-ui='avatar'] {
+  width: 11rem;
+  height: 11rem;
+  border-radius: 0;
+  border: 2px solid #31302c;
+  background: #0c0c0b;
+  font-size: 0;
+  box-shadow: none;
+}
+
+[data-ui='user-picker-user'] [data-ui='avatar'] img,
+[data-ui='user-picker-server-tile'] [data-ui='avatar'] img {
+  display: none;
+}
+
+/* The name, over the tile. */
+[data-ui='user-picker-user'] > span > span:last-child,
+[data-ui='user-picker-server-tile'] > span:last-child {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 11rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  pointer-events: none;
+}
+
+[data-ui='user-picker-user'] > span > span:last-child > span:first-child,
+[data-ui='user-picker-server-tile'] > span:last-child > span:first-child {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 1.5rem;
+  line-height: 1.2;
+  font-weight: 600;
+  color: #d4cdbd;
+}
+
+[data-ui='user-picker-user']:is(:focus-visible, :hover) [data-ui='avatar'],
+[data-ui='user-picker-server-tile']:is(:focus-visible, :hover)
+  [data-ui='avatar'] {
+  border-color: #ffa630;
+  background: #ffa6301f;
+}
+
+[data-ui='user-picker-user']:is(:focus-visible, :hover)
+  > span
+  > span:last-child
+  > span:first-child {
+  color: #fff1d9;
+}
+
+/* The PIN mark: a small plate in the tile's corner. */
+[data-ui='user-picker-user']
+  [data-focus-frame]
+  > span:last-child:not([data-ui]) {
+  bottom: 0.5rem;
+  inset-inline-end: 0.5rem;
+  border-radius: 0;
+  background: none;
+  color: #aba391;
+  box-shadow: none;
+}
+
+[data-name='user-picker'] [data-ui='avatar'] {
+  border-radius: 0;
+}
+
+/* The PIN page: the name alone, no tile with an initial. */
+[data-name='user-picker'] form [data-ui='avatar'] {
+  display: none;
+}
+
+[data-name='user-picker'] form h1 {
+  font-size: 1.75rem;
+  font-weight: 600;
+  color: #f0e8d6;
+}
