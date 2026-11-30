@@ -6,6 +6,7 @@ import { useRefreshWatchState } from '@/lib/jellyfin/watch-state';
 import { useSession } from '@/lib/jellyfin/session';
 import { storage } from '@/lib/storage';
 import { restorePoint } from './restore';
+import { noteActive } from '@/lib/jellyfin/idle';
 
 const PROGRESS_EVERY_MS = 10_000;
 const PENDING_KEY = 'aiostreams-web-pending-progress';
@@ -95,10 +96,10 @@ export class PlaybackReporter {
   start(): void {
     this.note();
     void this.client.post('/Sessions/Playing', this.body()).catch(() => {});
-    this.timer = setInterval(
-      () => this.progress('TimeUpdate'),
-      PROGRESS_EVERY_MS
-    );
+    this.timer = setInterval(() => {
+      if (!this.position().paused) noteActive(this.client.base);
+      this.progress('TimeUpdate');
+    }, PROGRESS_EVERY_MS);
   }
 
   progress(
