@@ -130,7 +130,7 @@
         color: #ffa630;
         font: 600 calc(var(--splash-size, 288px) * 0.26667) / 1 'c38 mono', ui-monospace, monospace;
       }
-      .wm-ch { display: inline-block; width: 0.56em; height: 1em; overflow: hidden; }
+      .wm-ch { display: inline-block; position: relative; width: 0.56em; height: 1em; overflow: hidden; }
       .wm-fall, .wm-strip { display: block; }
       /* One letter high, so that its drop moves a window, not the column of signs in it. */
       .wm-fall { height: 1em; overflow: hidden; }
@@ -142,13 +142,25 @@
       .wm-run .wm-strip { animation: wm-shuffle 1.1s steps(12) infinite; }
       .wm-run .wm-ch:nth-child(2) .wm-strip { animation-duration: 1.3s; }
       .wm-run .wm-ch:nth-child(3) .wm-strip { animation-duration: 1.2s; }
-      .wm .wm-set .wm-fall { animation: wm-land 0.18s ease-out both !important; }
-      .wm .wm-set .wm-strip { animation: none !important; }
-      .wm .wm-set .wm-strip > span { color: #ffa630; animation: wm-flash 0.5s ease-out; }
+      /* The reveal: started once by c38Reveal, timed by the delays, so a busy page can't bunch the letters up.
+         Only transform and opacity animate, which the graphics side runs by itself. */
+      .wm-land { position: absolute; inset: 0; display: block; transform: translateY(-1.1em); }
+      .wm-land b, .wm-land i { position: absolute; inset: 0; display: block; height: 1em; line-height: 1em; font: inherit; }
+      .wm-land b { color: #ffa630; }
+      .wm-land i { color: #fff1d9; opacity: 0; }
+      .wm-reveal .wm-fall { animation: wm-out 0.18s ease-in var(--wm-at) both !important; }
+      .wm-reveal .wm-land { animation: wm-land 0.18s ease-out var(--wm-at) both; }
+      .wm-reveal .wm-land i { animation: wm-flash 0.5s ease-out calc(var(--wm-at) + 0.1s) both; }
+      .wm .wm-ch { --wm-at: 0s; }
+      .wm .wm-ch:nth-child(2) { --wm-at: 0.18s; }
+      .wm .wm-ch:nth-child(3) { --wm-at: 0.36s; }
+      .wm-still .wm-fall { display: none; }
+      .wm-still .wm-land { transform: none; }
       @keyframes wm-drop { from { transform: translateY(-1.3em); } to { transform: none; } }
-      @keyframes wm-land { from { transform: translateY(-1em); } to { transform: none; } }
+      @keyframes wm-out { from { transform: none; } to { transform: translateY(1.1em); } }
+      @keyframes wm-land { from { transform: translateY(-1.1em); } to { transform: none; } }
       @keyframes wm-shuffle { to { transform: translateY(-12em); } }
-      @keyframes wm-flash { from { color: #fff1d9; } }
+      @keyframes wm-flash { from { opacity: 1; } to { opacity: 0; } }
       </style>
       <!-- /c38-style -->
     <% } %>
@@ -160,9 +172,9 @@
       <div class="splash-logo">
         <!-- c38-markup -->
         <span class="wm">
-          <span class="wm-ch"><span class="wm-fall"><span class="wm-strip"></span></span></span>
-          <span class="wm-ch"><span class="wm-fall"><span class="wm-strip"></span></span></span>
-          <span class="wm-ch"><span class="wm-fall"><span class="wm-strip"></span></span></span>
+          <span class="wm-ch"><span class="wm-fall"><span class="wm-strip"></span></span><span class="wm-land"><b>c</b><i>c</i></span></span>
+          <span class="wm-ch"><span class="wm-fall"><span class="wm-strip"></span></span><span class="wm-land"><b>3</b><i>3</i></span></span>
+          <span class="wm-ch"><span class="wm-fall"><span class="wm-strip"></span></span><span class="wm-land"><b>8</b><i>8</i></span></span>
         </span>
         <span class="wm-glow"></span>
       <!-- /c38-markup -->
@@ -198,12 +210,7 @@
             var wait = still ? 0 : Math.max(0, 1100 - (Date.now() - started));
             return new Promise(function (done) {
               setTimeout(function () {
-                [].forEach.call(word.children, function (ch, i) {
-                  setTimeout(function () {
-                    ch.classList.add('wm-set');
-                    set(ch, ['c38'.charAt(i)]);
-                  }, still ? 0 : i * 180);
-                });
+                word.classList.add(still ? 'wm-still' : 'wm-reveal');
                 setTimeout(function () {
                   word.classList.add('wm-done');
                   done();
