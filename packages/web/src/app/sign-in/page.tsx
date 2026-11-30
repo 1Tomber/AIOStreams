@@ -547,7 +547,12 @@ function QuickConnectPage({
           )}
         </div>
         {request.data && !error && (
-          <p className="text-sm text-[--muted]">
+          <p
+            className="text-sm text-[--muted]"
+            data-c38={
+              !isC38(client) || expired || approved ? undefined : 'waiting'
+            }
+          >
             {expired
               ? t`This code has expired.`
               : approved
