@@ -18,7 +18,7 @@ import {
   type JellyfinClient,
 } from '@/lib/jellyfin/client';
 import { currentHost } from '@/lib/hosts';
-import { useAction } from '@/lib/input';
+import { focusOn, useAction } from '@/lib/input';
 import { configureUrl } from '@/lib/paths';
 import { useServerInfo } from '@/lib/jellyfin/server-info';
 import type { SavedServer } from '@/lib/jellyfin/servers';
@@ -420,6 +420,8 @@ const CodeQr = ({ code }: { code: string }) => {
 };
 /** c38: an expired code is replaced by itself this long after a key or tap, so a forgotten TV stops asking. */
 const FETCH_CODES_MS = 60 * 60_000;
+/** One gone sooner than this is the server's trouble, which asking again and again would only add to. */
+const SHORTEST_CODE_MS = 60_000;
 
 function quickConnectError(error: Error): string {
   const { message } = error;
@@ -441,10 +443,6 @@ function QuickConnectPage({
 }) {
   const info = useServerInfo();
   const startHere = React.useRef<HTMLDivElement>(null);
-  React.useEffect(() => {
-    if (isC38(client) && currentHost().tv)
-      startHere.current?.focus({ preventScroll: true });
-  }, [client]);
   const [attempt, setAttempt] = React.useState(0);
   const request = useQuery({
     queryKey: ['jf-quick-connect', client.base, attempt],
@@ -480,10 +478,21 @@ function QuickConnectPage({
     };
   }, []);
   const forgotten = expired && status.error instanceof JellyfinError;
+  const codeSince = request.dataUpdatedAt;
   React.useEffect(() => {
     if (!forgotten || error || document.hidden) return;
+    if (Date.now() - codeSince < SHORTEST_CODE_MS) return;
     if (Date.now() - used.current < FETCH_CODES_MS) setAttempt((n) => n + 1);
-  }, [forgotten, error]);
+  }, [forgotten, error, codeSince]);
+
+  // c38 on a TV: the focus rests on the code, and on "New code" while there is one.
+  const newCode = React.useRef<HTMLButtonElement>(null);
+  const offersNew = expired || request.isError || !!error;
+  React.useEffect(() => {
+    if (!isC38(client) || !currentHost().tv) return;
+    if (offersNew && newCode.current) focusOn(newCode.current);
+    else startHere.current?.focus({ preventScroll: true });
+  }, [client, offersNew]);
 
   React.useEffect(() => {
     if (!approved || !secret) return;
@@ -551,8 +560,9 @@ function QuickConnectPage({
             error ?? (request.isError ? quickConnectError(request.error) : null)
           }
         />
-        {(expired || request.isError || error) && (
+        {offersNew && (
           <Button
+            ref={newCode}
             intent="white"
             className="w-full rounded-full"
             onClick={() => {

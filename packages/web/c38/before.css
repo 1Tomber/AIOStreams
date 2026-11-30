@@ -103,16 +103,22 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
   margin-block: -3rem;
 }
 
+/* Solid black: the theme's see-through grey looks blueish over the glow. */
+[data-page='sign-in'][data-name='quick-connect']
+  [data-ui='auth-card']:has([data-c38='code-qr']) {
+  background: #000;
+}
+
 /* The digits of the code, without cells. */
 [data-c38='code-cells'] {
   display: inline-flex;
 }
 
-/* On TVs the code page has two columns: the logo and the code (squares, from the design system's .c-code) above,
-   the words on the left and a bigger QR code on the right below. */
+/* On TVs the code page has two columns: the logo, the code (squares, from the design system's .c-code) and its state
+   above, a black box with the words and the buttons on the left and a bigger QR code on the right below. */
 [data-tv]
   [data-page='sign-in'][data-name='quick-connect']:has([data-c38='code-qr']) {
-  padding-block: 2rem;
+  padding-block: 1.5rem;
 }
 
 [data-tv]
@@ -126,7 +132,7 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
   [data-ui='brand-logo'] {
   width: 26rem;
   height: 19.2rem;
-  margin-block: -4.4rem;
+  margin-block: -5.4rem -3.9rem;
 }
 
 [data-tv]
@@ -136,14 +142,14 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
   grid-template-columns: 1fr auto;
   grid-template-areas:
     'code code'
+    'wait wait'
     'title qr'
     'text qr'
-    'wait qr'
     'new qr'
     'links qr';
-  grid-template-rows: auto auto auto auto auto 1fr;
-  column-gap: 4rem;
-  row-gap: 0.85rem;
+  grid-template-rows: auto auto auto auto 1fr auto;
+  column-gap: 3rem;
+  row-gap: 0;
   max-width: none;
   padding: 0;
   border: 0;
@@ -152,9 +158,9 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
 }
 
 [data-tv]
-  [data-page='sign-in'][data-name='quick-connect']
+  [data-name='quick-connect']
   [data-ui='auth-card']:has([data-c38='code-qr'])
-  > * {
+  > :where(*) {
   margin: 0;
 }
 
@@ -163,7 +169,7 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
   [data-ui='auth-card']:has([data-c38='code-qr'])
   > h1 {
   grid-area: title;
-  align-self: end;
+  padding: 1.5rem 1.75rem 0.75rem;
 }
 
 [data-tv]
@@ -171,6 +177,7 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
   [data-ui='auth-card']:has([data-c38='code-qr'])
   > p:first-of-type {
   grid-area: text;
+  padding-inline: 1.75rem;
 }
 
 [data-tv]
@@ -178,6 +185,9 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
   [data-ui='auth-card']:has([data-c38='code-qr'])
   > p:nth-of-type(2) {
   grid-area: wait;
+  justify-self: center;
+  margin-block-end: 1.75rem;
+  font-size: 1.125rem;
 }
 
 [data-tv]
@@ -187,7 +197,7 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
   grid-area: code;
   justify-self: center;
   height: auto;
-  margin-block: 0.5rem 2.25rem;
+  margin-block: 0.25rem 1rem;
 }
 
 [data-tv]
@@ -204,9 +214,8 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
   [data-ui='auth-card']:has([data-c38='code-qr'])
   > [data-ui='sign-in-links'] {
   grid-area: links;
-  align-self: start;
   justify-content: flex-start;
-  margin-block-start: 0.75rem;
+  padding: 0 1.75rem 1.5rem;
 }
 
 [data-tv]
@@ -246,7 +255,7 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
   [data-name='quick-connect']
   [data-ui='auth-card']:has([data-c38='code-qr'])
   > p:first-of-type {
-  max-width: 24rem;
+  max-width: 28rem;
 }
 
 [data-tv]
@@ -294,4 +303,18 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
   [data-ui='auth-card']:has([data-c38='code-qr'])
   > button {
   grid-area: new;
+  align-self: end;
+  width: auto;
+  margin: 0 1.75rem 1rem;
+}
+
+/* The box: behind the words and the buttons, from their first row to their last. */
+[data-tv]
+  [data-name='quick-connect']
+  [data-ui='auth-card']:has([data-c38='code-qr'])::before {
+  content: '';
+  grid-row: title-start / links-end;
+  grid-column: title-start / title-end;
+  background: #000;
+  border: 1px solid #3a372f;
 }
