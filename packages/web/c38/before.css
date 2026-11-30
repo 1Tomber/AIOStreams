@@ -112,19 +112,21 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
 /* The digits of the code, without cells. */
 [data-c38='code-cells'] {
   display: inline-flex;
+  /* The space after the last digit, which would push them all to the left. */
+  margin-inline-end: -0.3em;
 }
 
 /* On TVs the code page has two columns: the logo, the code (squares, from the design system's .c-code) and its state
    above, a black box with the words and the buttons on the left and a bigger QR code on the right below. */
 [data-tv]
   [data-page='sign-in'][data-name='quick-connect']:has([data-c38='code-qr']) {
-  padding-block: 1.5rem;
+  padding-block: 1rem;
 }
 
 [data-tv]
   [data-page='sign-in'][data-name='quick-connect']:has([data-c38='code-qr'])
   > div {
-  max-width: 50rem;
+  max-width: none;
 }
 
 [data-tv]
@@ -132,7 +134,7 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
   [data-ui='brand-logo'] {
   width: 26rem;
   height: 19.2rem;
-  margin-block: -5.6rem -5rem;
+  margin-block: -5.6rem -5.6rem;
 }
 
 [data-tv]
@@ -148,8 +150,9 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
     'new qr'
     'links qr';
   grid-template-rows: auto auto auto auto 1fr auto;
-  column-gap: 3rem;
+  column-gap: 1.5rem;
   row-gap: 0;
+  width: 49rem;
   max-width: none;
   padding: 0;
   border: 0;
@@ -195,7 +198,6 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
   [data-ui='auth-card']:has([data-c38='code-qr'])
   > div:has([data-ui='quick-connect-code']) {
   grid-area: code;
-  justify-self: center;
   height: auto;
   margin-block: 0 0.75rem;
 }
@@ -205,7 +207,7 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
   [data-ui='auth-card']:has([data-c38='code-qr'])
   > [data-c38='code-qr'] {
   grid-area: qr;
-  width: 16.5rem;
+  width: 19rem;
   align-self: start;
 }
 
@@ -226,7 +228,11 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
 }
 
 [data-tv] [data-name='quick-connect'] [data-c38='code-cells'] {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr) 0.75rem repeat(3, 1fr);
   gap: 0.5rem;
+  width: 49rem;
+  margin-inline-end: 0;
   font-size: 4.75rem;
   letter-spacing: 0;
 }
@@ -235,19 +241,34 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
   display: grid;
   place-items: center;
   flex: none;
-  width: calc(1ch + 1em);
   height: 2em;
+  /* The digits' ink sits a little low in their line. */
+  padding-block-end: 0.04em;
   line-height: 1;
   background: #1b1a17;
   border: 2px solid #837c6e;
 }
 
-/* A gap in the middle of the six digits. */
+/* The gap in the middle of the six digits is a column of its own. */
 [data-tv]
   [data-name='quick-connect']
   [data-c38='code-cells']
-  > span:nth-child(4) {
-  margin-inline-start: 1.25rem;
+  > span:nth-child(n + 4) {
+  grid-column: 5;
+}
+
+[data-tv]
+  [data-name='quick-connect']
+  [data-c38='code-cells']
+  > span:nth-child(5) {
+  grid-column: 6;
+}
+
+[data-tv]
+  [data-name='quick-connect']
+  [data-c38='code-cells']
+  > span:nth-child(6) {
+  grid-column: 7;
 }
 
 /* The digits stand above on TVs, so the sentence says so (the server's says below). */
@@ -317,4 +338,26 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
   grid-column: title-start / title-end;
   background: #000;
   border: 1px solid #3a372f;
+}
+
+/* The server's CSS counts down behind "Waiting for approval…"; this says what for, and only while it waits. */
+[data-page='sign-in'][data-name='quick-connect']
+  [data-ui='auth-card']:has([data-c38='code-qr'])
+  > p:nth-of-type(2)::after {
+  content: none;
+}
+
+[data-page='sign-in'][data-name='quick-connect']
+  [data-ui='auth-card']:has([data-c38='code-qr'])
+  > p[data-c38='waiting']:nth-of-type(2)::after {
+  content: ' new code in ' counter(c38-min) ':'
+    counter(c38-sec, decimal-leading-zero);
+}
+
+:lang(de)
+  [data-page='sign-in'][data-name='quick-connect']
+  [data-ui='auth-card']:has([data-c38='code-qr'])
+  > p[data-c38='waiting']:nth-of-type(2)::after {
+  content: ' neuer Code in ' counter(c38-min) ':'
+    counter(c38-sec, decimal-leading-zero);
 }
