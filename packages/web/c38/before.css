@@ -139,8 +139,9 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
     'title qr'
     'text qr'
     'wait qr'
+    'new qr'
     'links qr';
-  grid-template-rows: auto auto auto auto 1fr;
+  grid-template-rows: auto auto auto auto auto 1fr;
   column-gap: 4rem;
   row-gap: 0.85rem;
   max-width: none;
@@ -268,4 +269,29 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
   [data-ui='auth-card']:has([data-c38='code-qr'])
   > p:first-of-type::after {
   content: 'Scanne den Code mit dem Handy oder gib die Ziffern oben auf c38.net/code ein.';
+}
+
+/* Change server stands back until the remote is on it. */
+[data-tv]
+  [data-name='quick-connect']
+  [data-ui='auth-card']:has([data-c38='code-qr'])
+  > [data-ui='sign-in-links']
+  button {
+  opacity: 0.5;
+}
+
+[data-tv]
+  [data-name='quick-connect']
+  [data-ui='auth-card']:has([data-c38='code-qr'])
+  > [data-ui='sign-in-links']
+  button:is(:focus-visible, :hover) {
+  opacity: 1;
+}
+
+/* "New code", once a code has run out, between the words and Change server. */
+[data-tv]
+  [data-name='quick-connect']
+  [data-ui='auth-card']:has([data-c38='code-qr'])
+  > button {
+  grid-area: new;
 }
