@@ -150,6 +150,7 @@ export function LinkRow({ links }: { links: (SignInLink | false | null)[] }) {
           intent="gray-subtle"
           className="rounded-full"
           data-c38={link.c38}
+          data-keep={link.label}
           onClick={link.onClick}
         >
           {link.label}
@@ -436,6 +437,42 @@ function quickConnectError(error: Error): string {
   return t`Quick Connect is unavailable: ${message}`;
 }
 
+/**
+ * c38: focus stays on the same part of a box, marked `data-keep`, when `key`
+ * mounts the box afresh.
+ */
+function useKeptFocus(box: React.RefObject<HTMLElement | null>, key: string) {
+  const last = React.useRef<{ part: string; shown: boolean } | null>(null);
+  React.useEffect(() => {
+    const focused = ({ target }: FocusEvent) => {
+      const part =
+        target instanceof HTMLElement && box.current?.contains(target)
+          ? target.dataset.keep
+          : undefined;
+      last.current = part
+        ? { part, shown: (target as Element).matches(':focus-visible') }
+        : null;
+    };
+    const pressed = ({ target }: PointerEvent) => {
+      if (!box.current?.contains(target as Node)) last.current = null;
+    };
+    document.addEventListener('focusin', focused);
+    document.addEventListener('pointerdown', pressed, true);
+    return () => {
+      document.removeEventListener('focusin', focused);
+      document.removeEventListener('pointerdown', pressed, true);
+    };
+  }, [box]);
+  React.useLayoutEffect(() => {
+    const at = document.activeElement;
+    if (!last.current || (at && at !== document.body)) return;
+    const { part, shown } = last.current;
+    [...(box.current?.querySelectorAll<HTMLElement>('[data-keep]') ?? [])]
+      .find((el) => el.dataset.keep === part)
+      ?.focus({ preventScroll: true, focusVisible: shown } as FocusOptions);
+  }, [box, key]);
+}
+
 /** Signing in with a code that an app already signed in to the server approves. */
 function QuickConnectPage({
   client,
@@ -544,7 +581,15 @@ function QuickConnectPage({
     if (Date.now() - used.current < FETCH_CODES_MS) setAttempt((n) => n + 1);
   }, [forgotten, approved, error, shown, codeSince]);
 
+  // c38: mounted afresh for every code, so what the server's CSS plays on it
+  // plays again. The card before it stays while the next code loads.
+  const keptKey = React.useRef('');
+  const cardKey = secret ?? keptKey.current;
+  React.useEffect(() => {
+    keptKey.current = cardKey;
+  }, [cardKey]);
   // c38 on a TV: the focus rests on the code, and on "New code" while there is one.
+  const card = React.useRef<HTMLDivElement>(null);
   const startHere = React.useRef<HTMLDivElement>(null);
   const newCode = React.useRef<HTMLButtonElement>(null);
   const offersNew = expired || request.isError || !!error;
@@ -587,9 +632,24 @@ function QuickConnectPage({
   };
   React.useEffect(() => {
     if (!startsOnCode) return;
+    // Not from another button, as a code that has run out is mostly replaced by itself.
+    const at = document.activeElement;
+    if (
+      at &&
+      at !== document.body &&
+      at !== startHere.current &&
+      card.current?.contains(at)
+    )
+      return;
     if (offersNew && newCode.current) focusOn(newCode.current);
     else startHere.current?.focus({ preventScroll: true });
-  }, [startsOnCode, offersNew]);
+  }, [startsOnCode, offersNew, cardKey]);
+
+  const risen = React.useRef(false);
+  React.useEffect(() => {
+    risen.current = true;
+  }, []);
+  useKeptFocus(card, cardKey);
 
   React.useEffect(() => {
     if (!approvedSecret || signingIn.current) return;
@@ -604,7 +664,10 @@ function QuickConnectPage({
   return (
     <Screen name="quick-connect">
       <motion.div
+        key={cardKey}
+        ref={card}
         {...RISE}
+        initial={risen.current ? false : RISE.initial}
         data-ui="auth-card"
         className={cn(AUTH_CARD, 'text-center')}
       >
@@ -628,10 +691,10 @@ function QuickConnectPage({
           tabIndex={startsOnCode ? 0 : undefined}
           data-nav-start={startsOnCode ? '' : undefined}
           data-focus={startsOnCode ? 'own' : undefined}
+          data-keep="code"
         >
           {request.data ? (
             <span
-              key={secret}
               data-ui="quick-connect-code"
               className="select-all font-mono text-4xl font-semibold tracking-[0.3em]"
             >
@@ -642,7 +705,7 @@ function QuickConnectPage({
           )}
         </div>
         {request.data && !error && (
-          <p key={secret} className="text-sm text-[--muted]">
+          <p className="text-sm text-[--muted]">
             {approved
               ? t`Approved. Signing in…`
               : expired
@@ -658,6 +721,7 @@ function QuickConnectPage({
         {offersNew && (
           <Button
             ref={newCode}
+            data-keep="new"
             intent="white"
             className="w-full rounded-full"
             onClick={() => {
