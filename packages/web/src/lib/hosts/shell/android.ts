@@ -100,8 +100,8 @@ export const androidHost = appHost({
       get label() {
         return t`Android app`;
       },
-      // eslint-disable-next-line lingui/no-unlocalized-strings -- how the server lists sign-ins
-      clientName: tv ? 'AIOStreams Android TV' : 'AIOStreams Android',
+      // The c38 app, as c38.net's portal recognises it.
+      clientName: 'c38',
       version: bridge?.version,
       release: 'android',
       system: 'android',
