@@ -670,6 +670,9 @@ class MainActivity : ComponentActivity() {
         getSystemService(UiModeManager::class.java).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
 
     private fun deviceId(): String {
+        // c38: Android's own, kept across a reinstall; the same for every build the c38 key signed.
+        Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID)
+            ?.takeIf { it.isNotBlank() }?.let { return it }
         val saved = getSharedPreferences("device", MODE_PRIVATE)
         return saved.getString("id", null)
             ?: UUID.randomUUID().toString().replace("-", "").also { saved.edit().putString("id", it).apply() }

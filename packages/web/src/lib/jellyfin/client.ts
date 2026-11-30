@@ -30,9 +30,9 @@ function clientName(): string {
   }
   switch (appKind()) {
     case 'android':
-      return 'AIOStreams Android';
     case 'android-tv':
-      return 'AIOStreams Android TV';
+      // The c38 app, as c38.net's portal recognises it.
+      return 'c38';
     case 'tizen':
       return 'AIOStreams Tizen';
     case 'webos':
