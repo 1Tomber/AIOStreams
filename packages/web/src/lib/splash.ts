@@ -54,6 +54,17 @@ function moveToLogo(splash: HTMLElement, logo: HTMLElement): void {
   }, MOVE_MS + 50);
 }
 
+/** c38: what the sign-in's CSS sets its text in. One it doesn't name is ready at once. */
+const FONTS = ['600 1em "IBM Plex Mono"', '1em "Atkinson Hyperlegible Next"'];
+/** A font that doesn't come must not hold up the start. */
+const FONTS_MS = 1500;
+
+const fontsReady = () =>
+  Promise.race([
+    Promise.allSettled(FONTS.map((font) => document.fonts.load(font))),
+    new Promise((done) => setTimeout(done, FONTS_MS)),
+  ]);
+
 const frame = () => new Promise((done) => setTimeout(done, 50));
 
 /** c38: shuffles on until the page shows something, then reveals c38 and hands over. */
@@ -61,6 +72,7 @@ async function reveal(): Promise<void> {
   // The sign-in page may still be loading what it needs; not forever.
   for (let i = 0; i < 80 && !document.querySelector('[data-page]'); i++)
     await frame();
+  await fontsReady();
   document.documentElement.dataset.c38Arrived = '';
   await window.c38Reveal?.();
   const splash = document.getElementById('splash');
