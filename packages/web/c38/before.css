@@ -156,7 +156,7 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
   grid-template-rows: auto auto auto auto 1fr auto;
   column-gap: 0;
   row-gap: 0;
-  width: 49rem;
+  width: 48.75rem;
   max-width: none;
   padding: 0;
   border: 0;
@@ -236,7 +236,7 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
   display: grid;
   grid-template-columns: repeat(3, 1fr) 0.75rem repeat(3, 1fr);
   gap: 0.5rem;
-  width: 49rem;
+  width: 48.75rem;
   margin-inline-end: 0;
   font-size: 4.75rem;
   letter-spacing: 0;
@@ -385,7 +385,7 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
 @media not (prefers-reduced-motion: reduce) {
   [data-tv] [data-c38='code-cells'] b {
     animation: c38-digit 0.32s cubic-bezier(0.25, 0.7, 0.35, 1)
-      calc(0.1s * var(--c38-at, 0)) both;
+      calc(0.1s * var(--c38-at, 0)) backwards;
   }
 
   html:has(#splash)[data-tv] [data-c38='code-cells'] b {
