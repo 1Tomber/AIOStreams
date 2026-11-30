@@ -53,6 +53,7 @@ import {
   useConfirmationDialog,
 } from '@aiostreams/ui/shared/confirmation-dialog';
 import { ServerStyles, ThemeStyles } from './components/shell/theme-styles';
+import { UpdatePrompt } from './components/shell/update-prompt';
 import { WindowControls } from './components/shell/window-controls';
 import { InputSetup } from './components/shell/input-setup';
 import { LinkCode } from './components/shell/link-code';
@@ -76,6 +77,7 @@ export default function JellyfinWebApp() {
   useNoFileDrops();
   const { i18n } = useLingui();
   const rtl = isRtl(i18n.locale);
+  const { updates } = currentHost();
   return (
     <DirectionProvider dir={rtl ? 'rtl' : 'ltr'}>
       <ThemeProvider attribute="class" defaultTheme="dark" forcedTheme="dark">
@@ -93,6 +95,8 @@ export default function JellyfinWebApp() {
           <ThemeStyles />
           <InputSetup router={webRouter} />
           {shellHost() && <ShellSetup />}
+          {/* c38: on every screen, so an update is offered before anyone has signed in. */}
+          {updates && <UpdatePrompt updates={updates} />}
           {currentHost().window && <WindowControls />}
           {currentHost().noBrowser && <LinkCode />}
           {__STANDALONE__ ? <Standalone /> : <Served />}
