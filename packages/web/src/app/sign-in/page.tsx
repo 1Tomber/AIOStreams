@@ -575,39 +575,59 @@ function QuickConnectPage({
     document.addEventListener('visibilitychange', changed);
     return () => document.removeEventListener('visibilitychange', changed);
   }, [secret, refetch, queries, client.base]);
+  const renews =
+    forgotten &&
+    !approved &&
+    !error &&
+    shown &&
+    Date.now() - codeSince >= SHORTEST_CODE_MS &&
+    Date.now() - used.current < FETCH_CODES_MS;
   React.useEffect(() => {
-    if (!forgotten || approved || error || !shown) return;
-    if (Date.now() - codeSince < SHORTEST_CODE_MS) return;
-    if (Date.now() - used.current < FETCH_CODES_MS) setAttempt((n) => n + 1);
-  }, [forgotten, approved, error, shown, codeSince]);
+    if (renews) setAttempt((n) => n + 1);
+  }, [renews]);
 
-  // c38: mounted afresh for every code, so what the server's CSS plays on it
-  // plays again. The card before it stays while the next code loads.
-  const keptKey = React.useRef('');
-  const cardKey = secret ?? keptKey.current;
+  // c38: what the card shows. While the next code is fetched it all stays as
+  // it was, and one that renews by itself doesn't say it has run out.
+  const live = {
+    code: request.data,
+    expired: expired && !renews,
+    forgotten: forgotten && !renews,
+    offersNew: (expired && !renews) || request.isError || !!error,
+  };
+  const last = React.useRef(live);
+  const view = request.isPending && last.current.code ? last.current : live;
   React.useEffect(() => {
-    keptKey.current = cardKey;
-  }, [cardKey]);
+    last.current = view;
+  });
+  // Mounted afresh for every code, so what the server's CSS plays on it plays again.
+  const cardKey = view.code?.Secret ?? '';
   // c38 on a TV: the focus rests on the code, and on "New code" while there is one.
   const card = React.useRef<HTMLDivElement>(null);
   const startHere = React.useRef<HTMLDivElement>(null);
   const newCode = React.useRef<HTMLButtonElement>(null);
-  const offersNew = expired || request.isError || !!error;
+  const { offersNew } = view;
   const startsOnCode = isC38(client) && !!currentHost().tv;
   // Where this device has a browser to sign in or up in. The portal knows the app by a code it still has.
   const hasPortal =
     isC38(client) &&
     !currentHost().tv &&
-    !!request.data?.Code &&
+    !!view.code?.Code &&
     !approved &&
-    !forgotten;
+    !view.forgotten;
   const opening = React.useRef(false);
   const openPortal = async () => {
-    if (opening.current || !request.data) return;
+    if (opening.current) return;
     opening.current = true;
-    let code = request.data.Code;
+    // One being fetched is waited for.
+    const now =
+      request.data ?? (await request.refetch({ cancelRefetch: false })).data;
+    if (!now) {
+      opening.current = false;
+      return;
+    }
+    let code = now.Code;
     try {
-      if (Date.now() - codeSince > LINK_CODE_MS) {
+      if (request.data && Date.now() - codeSince > LINK_CODE_MS) {
         const fresh = await newRequest();
         code = fresh.Code;
         // The new one too, should the code have run out by itself just now and another one show.
@@ -679,9 +699,9 @@ function QuickConnectPage({
             ? t`Enter this code under Quick Connect in an app already signed in, or approve it on the configuration page.`
             : t`Enter this code under Quick Connect in an app already signed in to this server.`}
         </p>
-        {isC38(client) && request.data?.Code && (
+        {isC38(client) && view.code?.Code && (
           <div data-c38="code-qr">
-            <CodeQr code={request.data.Code} />
+            <CodeQr code={view.code.Code} />
           </div>
         )}
         <div
@@ -693,22 +713,22 @@ function QuickConnectPage({
           data-focus={startsOnCode ? 'own' : undefined}
           data-keep="code"
         >
-          {request.data ? (
+          {view.code ? (
             <span
               data-ui="quick-connect-code"
               className="select-all font-mono text-4xl font-semibold tracking-[0.3em]"
             >
-              {request.data.Code}
+              {view.code.Code}
             </span>
           ) : (
             !request.isError && <LoadingSpinner />
           )}
         </div>
-        {request.data && !error && (
+        {view.code && !error && (
           <p className="text-sm text-[--muted]">
             {approved
               ? t`Approved. Signing in…`
-              : expired
+              : view.expired
                 ? t`This code has expired.`
                 : t`Waiting for approval…`}
           </p>
@@ -725,6 +745,7 @@ function QuickConnectPage({
             intent="white"
             className="w-full rounded-full"
             onClick={() => {
+              if (request.isPending) return;
               setError(null);
               setAttempt((n) => n + 1);
             }}
