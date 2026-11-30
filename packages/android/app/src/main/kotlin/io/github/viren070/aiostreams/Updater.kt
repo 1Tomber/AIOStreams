@@ -67,7 +67,7 @@ class Updater(
                     IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
                         ?.let { activity.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 // Android ends the app to replace it.
-                PackageInstaller.STATUS_SUCCESS -> {}
+                PackageInstaller.STATUS_SUCCESS -> AppLog.i(TAG, "installed")
                 else -> {
                     val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "status $status"
                     AppLog.w(TAG, "install failed: $message")
@@ -125,8 +125,10 @@ class Updater(
             val feed = "${BuildConfig.UPDATE_FEED}/${if (channel == "nightly") "android-nightly" else "android"}"
             val update = Json.parseToJsonElement(fetch("$feed/update.json").use { it.body.string() }).jsonObject
             val version = update["version"]!!.jsonPrimitive.content
+            val code = update["versionCode"]!!.jsonPrimitive.long
+            AppLog.i(TAG, "feed has $version ($code), this is ${BuildConfig.VERSION_CODE}")
             // Android installs nothing older, so leaving nightlies waits for the next release.
-            if (update["versionCode"]!!.jsonPrimitive.long <= BuildConfig.VERSION_CODE) return@execute report("current")
+            if (code <= BuildConfig.VERSION_CODE) return@execute report("current")
             val apks = update["apks"]!!.jsonObject
             val abi = Build.SUPPORTED_ABIS.firstOrNull { it in apks }
                 ?: return@execute report("error", error = activity.getString(R.string.update_no_build))
@@ -134,16 +136,19 @@ class Updater(
             val name = apk["name"]!!.jsonPrimitive.content
             report("downloading", version)
             val file = File(folder.apply { mkdirs() }, name.removeSuffix(XZ))
-            fetch("$feed/$name").use { response ->
+            AppLog.i(TAG, "downloading $name")
+            val bytes = fetch("$feed/$name").use { response ->
                 val body = response.body.byteStream()
-                val bytes = if (name.endsWith(XZ)) XZInputStream(body, MAX_UNPACK_KB) else body
-                file.outputStream().use { bytes.copyTo(it) }
+                val stream = if (name.endsWith(XZ)) XZInputStream(body, MAX_UNPACK_KB) else body
+                file.outputStream().use { stream.copyTo(it) }
             }
+            AppLog.i(TAG, "downloaded $bytes bytes")
             if (sha256(file) != apk["sha256"]!!.jsonPrimitive.content) {
                 file.delete()
                 return@execute report("error", error = activity.getString(R.string.update_damaged))
             }
             ready = Ready(file, version)
+            AppLog.i(TAG, "$version is ready to install")
             report("ready", version)
         } catch (e: Exception) {
             AppLog.w(TAG, "update check", e)
@@ -175,6 +180,7 @@ class Updater(
                     setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
                 }
             }
+            AppLog.i(TAG, "installing ${update.version}")
             val id = installer.createSession(params)
             UpdatedReceiver.expect(activity, update.version)
             installer.openSession(id).use { session ->

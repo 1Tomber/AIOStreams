@@ -52,6 +52,7 @@ import {
   useConfirmationDialog,
 } from '@aiostreams/ui/shared/confirmation-dialog';
 import { ServerStyles, ThemeStyles } from './components/shell/theme-styles';
+import { UpdatePrompt } from './components/shell/update-prompt';
 import { WindowControls } from './components/shell/window-controls';
 import { InputSetup } from './components/shell/input-setup';
 import { CrashReportDialog } from './components/shell/crash-report';
@@ -89,6 +90,8 @@ export default function JellyfinWebApp() {
           <ThemeStyles />
           <InputSetup router={webRouter} />
           {shellHost() && <ShellSetup />}
+          {/* c38: on every screen, so an update is offered before anyone has signed in. */}
+          {shellHost() && <UpdatePrompt />}
           {currentHost().name === 'desktop' && <WindowControls />}
           {__STANDALONE__ ? <Standalone /> : <Served />}
         </MotionConfig>
