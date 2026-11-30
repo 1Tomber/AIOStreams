@@ -387,6 +387,8 @@ export function publicAvatar(
 }
 
 const QUICK_CONNECT_POLL_MS = 3000;
+/** c38: an expired code is replaced by itself this long after a key or tap, so a forgotten TV stops asking. */
+const FETCH_CODES_MS = 60 * 60_000;
 
 function quickConnectError(error: Error): string {
   const { message } = error;
@@ -398,10 +400,13 @@ function QuickConnectPage({
   client,
   onApproved,
   onBack,
+  onChangeServer,
 }: {
   client: JellyfinClient;
   onApproved: (secret: string) => Promise<void>;
-  onBack: () => void;
+  /** None where the code is the only way in. */
+  onBack?: () => void;
+  onChangeServer?: () => void;
 }) {
   const info = useServerInfo();
   const [attempt, setAttempt] = React.useState(0);
@@ -425,6 +430,24 @@ function QuickConnectPage({
   // The server forgets a code after a while, so asking about it fails.
   const expired = status.isError;
   const [error, setError] = React.useState<string | null>(null);
+
+  // c38: a new code by itself while the screen is open. Not when the server
+  // can't be reached, which would be no reason to ask for another one.
+  const used = React.useRef(Date.now());
+  React.useEffect(() => {
+    const note = () => void (used.current = Date.now());
+    window.addEventListener('keydown', note, true);
+    window.addEventListener('pointerdown', note, true);
+    return () => {
+      window.removeEventListener('keydown', note, true);
+      window.removeEventListener('pointerdown', note, true);
+    };
+  }, []);
+  const forgotten = expired && status.error instanceof JellyfinError;
+  React.useEffect(() => {
+    if (!forgotten || error || document.hidden) return;
+    if (Date.now() - used.current < FETCH_CODES_MS) setAttempt((n) => n + 1);
+  }, [forgotten, error]);
 
   React.useEffect(() => {
     if (!approved || !secret) return;
@@ -484,7 +507,15 @@ function QuickConnectPage({
             <Trans>New code</Trans>
           </Button>
         )}
-        <LinkRow links={[{ label: t`Back`, onClick: onBack }]} />
+        <LinkRow
+          links={[
+            !!onBack && { label: t`Back`, onClick: onBack },
+            !!onChangeServer && {
+              label: t`Change server`,
+              onClick: onChangeServer,
+            },
+          ]}
+        />
       </motion.div>
     </Screen>
   );
@@ -539,7 +570,8 @@ export function SignInScreen({
       <QuickConnectPage
         client={client}
         onApproved={onQuickConnect}
-        onBack={() => setQuickConnect(false)}
+        onBack={isC38(client) ? undefined : () => setQuickConnect(false)}
+        onChangeServer={isC38(client) ? onChangeServer : undefined}
       />
     );
 

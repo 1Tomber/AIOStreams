@@ -397,7 +397,6 @@ function Session({
         <UserPicker
           users={phase.users}
           onPick={(user, secret) => phase.choose(user.user.Id!, secret)}
-          onChangeServer={changeServer}
         />
       );
       break;
