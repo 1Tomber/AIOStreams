@@ -190,33 +190,3 @@ html:root
   font-weight: 600;
   color: #f0e8d6;
 }
-
-/* A kid's age step, from the portal: a label in the tile's corner. */
-[data-ui='user-picker-user'][data-fsk]::after {
-  content: 'FSK ' attr(data-fsk);
-  position: absolute;
-  bottom: 0.6rem;
-  inset-inline-start: 0.6rem;
-  z-index: 1;
-  padding: 0.1rem 0.4rem;
-  background: var(--fsk);
-  color: #12110f;
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-  font-weight: 600;
-}
-[data-fsk='0'] {
-  --fsk: #fff;
-}
-[data-fsk='6'] {
-  --fsk: #ffe04d;
-}
-[data-fsk='12'] {
-  --fsk: #4fb84f;
-}
-[data-fsk='16'] {
-  --fsk: #5aa0e6;
-}
-[data-fsk='18'] {
-  --fsk: #e05a50;
-}
