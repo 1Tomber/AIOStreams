@@ -391,106 +391,8 @@ export function publicAvatar(
 const QUICK_CONNECT_POLL_MS = 3000;
 
 /** c38: the code as a QR code to c38.net/code, which fills it in there. */
-const LIGHT = [0xf0, 0xe8, 0xd6] as const;
-const DARK = [0x12, 0x11, 0x0f] as const;
-const BLACK = [0, 0, 0] as const;
-type Colour = readonly [number, number, number];
-
-/** How much of the picture is light at first, and around the heart. */
-const SPARSE = 0.03;
-const AROUND = 0.12;
-/** When each part of the picture's way to the code ends, in ms after the start screen has gone. */
-const SPARSE_MS = 500;
-const TO_HEART_MS = SPARSE_MS + 400;
-const HEART_MS = TO_HEART_MS + 500;
-const CODE_MS = HEART_MS + 700;
-/** How long one scramble shows. */
-const SCRAMBLE_MS = 80;
-
-/** The heart's rows: how far from the middle they begin and end. */
-const HEART_ROWS = [
-  [3, 6],
-  [2, 7],
-  [1, 8],
-  ...Array.from({ length: 4 }, () => [0, 8]),
-  ...Array.from({ length: 8 }, (_, i) => [0, 7 - i]),
-];
-
-/** Whether a square is in the heart in the middle of a picture `size` squares wide. */
-const inHeart = (x: number, y: number, size: number) => {
-  const row = HEART_ROWS[y - Math.floor((size - HEART_ROWS.length) / 2)];
-  const off = Math.abs(x - Math.floor(size / 2));
-  return !!row && off >= row[0] && off <= row[1];
-};
-
-/**
- * c38: what shows before the QR code, which only ever gets lighter: a few light
- * squares on black, more with every scramble, a light heart among them, and then
- * the code's own squares, the heart's last. One pixel a square, which the page
- * enlarges. By the clock, so a busy page skips steps rather than running late.
- */
-function Scramble({ data, onDone }: { data: boolean[][]; onDone: () => void }) {
-  const canvas = React.useRef<HTMLCanvasElement>(null);
-  const done = React.useRef(onDone);
-  done.current = onDone;
-  React.useEffect(() => {
-    const context = canvas.current?.getContext('2d');
-    if (!context) return done.current();
-    const size = data.length;
-    const image = context.createImageData(size, size);
-    // When each square takes its turn, in the heart and in the code.
-    const turns = Array.from({ length: size * size }, () => [
-      Math.random(),
-      Math.random(),
-    ]);
-    const draw = (ms: number) => {
-      /** How far a part of the way has come; whole in its last scramble. */
-      const part = (from: number, to: number) =>
-        Math.min(1, Math.max(0, (ms - from) / (to - from - SCRAMBLE_MS)));
-      const heart = part(SPARSE_MS, TO_HEART_MS);
-      const code = part(HEART_MS, CODE_MS);
-      const share =
-        SPARSE + (AROUND - SPARSE) * part(0, SPARSE_MS) + (0.5 - AROUND) * code;
-      for (let y = 0; y < size; y++)
-        for (let x = 0; x < size; x++) {
-          const [a, b] = turns[y * size + x];
-          const held = inHeart(x, y, size);
-          let colour: Colour;
-          // The heart's squares land in the last two thirds of the code's part.
-          if (code > (held ? 0.35 + 0.65 * b : b))
-            colour = data[y][x] ? DARK : LIGHT;
-          else if (held && a <= heart) colour = LIGHT;
-          else colour = Math.random() < share ? LIGHT : BLACK;
-          image.data.set([...colour, 255], (y * size + x) * 4);
-        }
-      context.putImageData(image, 0, 0);
-    };
-    let start = 0;
-    let drawn = -1;
-    let frame = 0;
-    const step = (now: number) => {
-      const waits = !!document.getElementById('splash');
-      if (!start && !waits) start = now;
-      const ms = start ? now - start : 0;
-      if (ms >= CODE_MS) return done.current();
-      const turn = Math.floor((start ? ms : now) / SCRAMBLE_MS);
-      // Before the start, a calmer turn will do.
-      const key = waits ? Math.floor(turn / 2) : turn;
-      if (key !== drawn) draw(ms);
-      drawn = key;
-      frame = requestAnimationFrame(step);
-    };
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
-  }, [data]);
-  return (
-    <canvas ref={canvas} width={data.length} height={data.length} aria-hidden />
-  );
-}
-
-/** c38: the code's QR code, which comes out of a scramble and a heart on TVs. Keyed by the code. */
-function CodeQr({ code }: { code: string }) {
-  const { data, d } = React.useMemo(() => {
+const CodeQr = ({ code }: { code: string }) => {
+  const { d, size } = React.useMemo(() => {
     const { data } = encode(`https://c38.net/code?c=${code}`, {
       ecc: 'M',
       border: 2,
@@ -502,67 +404,20 @@ function CodeQr({ code }: { code: string }) {
         if (dark) d += `M${x} ${y}h1v1h-1z`;
       })
     );
-    return { data, d };
+    return { d, size: data.length };
   }, [code]);
-  const [scrambled, setScrambled] = React.useState(deciphers);
-  const size = data.length;
   return (
-    <>
-      <svg
-        viewBox={`0 0 ${size} ${size}`}
-        shapeRendering="crispEdges"
-        role="img"
-        aria-label={code}
-      >
-        <rect width={size} height={size} fill="#f0e8d6" />
-        <path d={d} fill="#12110f" />
-      </svg>
-      {scrambled && <Scramble data={data} onDone={() => setScrambled(false)} />}
-    </>
+    <svg
+      viewBox={`0 0 ${size} ${size}`}
+      shapeRendering="crispEdges"
+      role="img"
+      aria-label={code}
+    >
+      <rect width={size} height={size} fill="#f0e8d6" />
+      <path d={d} fill="#12110f" />
+    </svg>
   );
-}
-
-/** c38: the code and its QR code shuffle before they show on TVs, where motion isn't reduced. */
-const deciphers = () =>
-  !!currentHost().tv && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-/** c38: the signs a digit shuffles through before it locks, as index.html's wordmark does. */
-const SIGNS = '0123456789abcdefhkrxz#%&*+=?';
-
-/** c38: one digit of the code, deciphered in its square on TVs; before.css has the timing. */
-function CodeCell({ digit }: { digit: string }) {
-  const [signs, setSigns] = React.useState(() => {
-    if (!deciphers()) return null;
-    const row = Array.from(
-      { length: 12 },
-      () => SIGNS[Math.floor(Math.random() * SIGNS.length)]
-    );
-    return [...row, row[0]];
-  });
-  return (
-    <span>
-      {signs && (
-        <s aria-hidden>
-          <u>
-            {signs.map((sign, i) => (
-              <span key={i}>{sign}</span>
-            ))}
-          </u>
-        </s>
-      )}
-      <b
-        data-digit={digit}
-        onAnimationEnd={(e) => {
-          // Landed, so the signs' endless shuffle can go.
-          if (e.animationName === 'c38-land') setSigns(null);
-        }}
-      >
-        {digit}
-      </b>
-    </span>
-  );
-}
-
+};
 /** c38: an expired code is replaced by itself this long after a key or tap, so a forgotten TV stops asking. */
 const FETCH_CODES_MS = 60 * 60_000;
 /** One gone sooner than this is the server's trouble, which asking again and again would only add to. */
@@ -587,7 +442,6 @@ function QuickConnectPage({
   onChangeServer?: () => void;
 }) {
   const info = useServerInfo();
-  const startHere = React.useRef<HTMLDivElement>(null);
   const [attempt, setAttempt] = React.useState(0);
   const request = useQuery({
     queryKey: ['jf-quick-connect', client.base, attempt],
@@ -631,13 +485,15 @@ function QuickConnectPage({
   }, [forgotten, error, codeSince]);
 
   // c38 on a TV: the focus rests on the code, and on "New code" while there is one.
+  const startHere = React.useRef<HTMLDivElement>(null);
   const newCode = React.useRef<HTMLButtonElement>(null);
   const offersNew = expired || request.isError || !!error;
+  const startsOnCode = isC38(client) && !!currentHost().tv;
   React.useEffect(() => {
-    if (!isC38(client) || !currentHost().tv) return;
+    if (!startsOnCode) return;
     if (offersNew && newCode.current) focusOn(newCode.current);
     else startHere.current?.focus({ preventScroll: true });
-  }, [client, offersNew]);
+  }, [startsOnCode, offersNew]);
 
   React.useEffect(() => {
     if (!approved || !secret) return;
@@ -661,43 +517,30 @@ function QuickConnectPage({
         </p>
         {isC38(client) && request.data?.Code && (
           <div data-c38="code-qr">
-            <CodeQr key={request.data.Code} code={request.data.Code} />
+            <CodeQr code={request.data.Code} />
           </div>
         )}
         <div
           className="flex h-14 items-center justify-center outline-none"
-          // c38: where a remote starts, so nothing is lit until a key asks for it.
+          // Where a remote starts, so nothing is lit until a key asks for it.
           ref={startHere}
-          tabIndex={isC38(client) && currentHost().tv ? 0 : undefined}
-          data-nav-start={isC38(client) ? '' : undefined}
-          data-focus={isC38(client) ? 'own' : undefined}
+          tabIndex={startsOnCode ? 0 : undefined}
+          data-nav-start={startsOnCode ? '' : undefined}
+          data-focus={startsOnCode ? 'own' : undefined}
         >
           {request.data ? (
             <span
               data-ui="quick-connect-code"
               className="select-all font-mono text-4xl font-semibold tracking-[0.3em]"
             >
-              {isC38(client) && request.data.Code ? (
-                <span data-c38="code-cells">
-                  {[...request.data.Code].map((digit, i) => (
-                    <CodeCell key={`${request.data.Code}${i}`} digit={digit} />
-                  ))}
-                </span>
-              ) : (
-                request.data.Code
-              )}
+              {request.data.Code}
             </span>
           ) : (
             !request.isError && <LoadingSpinner />
           )}
         </div>
         {request.data && !error && (
-          <p
-            className="text-sm text-[--muted]"
-            data-c38={
-              !isC38(client) || expired || approved ? undefined : 'waiting'
-            }
-          >
+          <p className="text-sm text-[--muted]">
             {expired
               ? t`This code has expired.`
               : approved
