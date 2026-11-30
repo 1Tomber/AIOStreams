@@ -47,6 +47,7 @@ class WebApp(private val devUrl: String?) {
             .setDomain(HOST)
             .addPathHandler("/") { path -> assets.handle("web/${path.ifEmpty { "index.html" }}") }
             .build()
+        val fonts = WebFonts(webView.context.assets)
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -82,6 +83,7 @@ class WebApp(private val devUrl: String?) {
                 request: WebResourceRequest,
             ): WebResourceResponse? =
                 request.url.path?.let(thumbnail)?.let { WebResourceResponse("image/jpeg", null, ByteArrayInputStream(it)) }
+                    ?: fonts.answer(request)
                     ?: loader.shouldInterceptRequest(request.url)
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
