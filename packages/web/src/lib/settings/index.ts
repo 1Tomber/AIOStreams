@@ -886,7 +886,7 @@ export const settings = {
     /** Opens on who's watching rather than straight in as the last user. */
     askWho: device<boolean>(
       'aiostreams-web-account-ask-who',
-      false,
+      true,
       undefined,
       ['aiostreams-web-ask-who']
     ),
