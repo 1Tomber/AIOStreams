@@ -475,72 +475,15 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
   }
 }
 
-/* The QR code deciphers along with the digits: scrambled patterns take turns in a window over the code, which moves
-   off to the right square by square while its content stays in place, an orange column on its edge. */
-@keyframes c38-wipe {
-  to {
-    transform: translateX(100%);
-  }
-}
-
-@keyframes c38-wipe-back {
-  to {
-    transform: translateX(-100%);
-  }
-}
-
-@keyframes c38-scramble {
-  to {
-    transform: translateY(-80%);
-  }
-}
-
-@keyframes c38-edge {
-  from {
-    opacity: 0;
-  }
-}
-
+/* What the QR code comes out of, one pixel a square. */
 [data-c38='code-qr'] {
   position: relative;
-  overflow: clip;
 }
 
-[data-c38='code-qr'] :is(s, u) {
+[data-c38='code-qr'] canvas {
   position: absolute;
   inset: 0;
-  overflow: clip;
-  text-decoration: none;
-  animation: c38-wipe 1.08s steps(var(--c38-size)) 0.4s both;
-}
-
-[data-c38='code-qr'] u {
-  overflow: visible;
-  animation-name: c38-wipe-back;
-}
-
-[data-c38='code-qr'] u > span {
-  position: absolute;
-  inset: 0 0 auto;
-  display: block;
-  animation: c38-scramble 0.44s steps(4) infinite;
-}
-
-[data-c38='code-qr'] u svg {
-  display: block;
-}
-
-[data-c38='code-qr'] s::after {
-  content: '';
-  position: absolute;
-  inset-block: 0;
-  left: 0;
-  width: calc(100% / var(--c38-size));
-  background: #ffa630;
-  animation: c38-edge 0.01s linear 0.4s backwards;
-}
-
-html:has(#splash) [data-c38='code-qr'] :is(s, u),
-html:has(#splash) [data-c38='code-qr'] s::after {
-  animation-play-state: paused;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
 }
