@@ -490,6 +490,10 @@ function QuickConnectPage({
   );
 }
 
+/** c38's own server, which Quick Connect alone signs in to. */
+const isC38 = (client: JellyfinClient) =>
+  /^https:\/\/([a-z0-9-]+\.)?c38\.net(\/|$)/.test(client.base);
+
 /**
  * Signing in: the users a server lists, then a form for the one picked; typing
  * a name or Quick Connect stay a click away. A user's own address opens on them.
@@ -522,8 +526,14 @@ export function SignInScreen({
   });
   const [chosen, setChosen] = React.useState<UserDto | null>(null);
   const [typing, setTyping] = React.useState(false);
-  const [quickConnect, setQuickConnect] = React.useState(false);
-  if (listed.isLoading) return <LoadingOverlay />;
+  // Null until Back or Quick Connect: c38 opens on the code, as its only way in.
+  const [chosenQuickConnect, setQuickConnect] = React.useState<boolean | null>(
+    null
+  );
+  if (listed.isLoading || (isC38(client) && quickConnectEnabled.isLoading))
+    return <LoadingOverlay />;
+  const quickConnect =
+    chosenQuickConnect ?? (isC38(client) && !!quickConnectEnabled.data);
   if (quickConnect)
     return (
       <QuickConnectPage
