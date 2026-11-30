@@ -46,7 +46,7 @@ android {
         versionCode = providers.gradleProperty("aiostreams.versionCode").map(String::toInt).getOrElse(1)
         buildConfigField("String", "WEB_URL", "\"\"")
         val feed = providers.gradleProperty("aiostreams.updateFeed")
-            .getOrElse("https://aio.c38.net/_c38/app")
+            .getOrElse("https://app.c38.net")
         buildConfigField("String", "UPDATE_FEED", "\"$feed\"")
         resValue("string", "app_name", "c38")
         buildConfigField("boolean", "INSPECTABLE", "$inspectable")
