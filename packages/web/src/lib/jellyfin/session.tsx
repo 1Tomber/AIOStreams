@@ -70,7 +70,7 @@ const leftKey = (base: string) => `aiostreams-web-left-user:${base}`;
 const pickedKey = (base: string) => `aiostreams-web-picked-user:${base}`;
 const AWAY_MS = 30 * 60_000;
 
-/** c38: left idle, its user needs their PIN to come back, as if they had left for the picker. */
+/** c38: away for half an hour, its user needs their PIN to come back, as if they had left for the picker. */
 function lockIdle(base: string): boolean {
   const stored = readCredentials(base);
   if (!stored || !isIdle(base)) return false;
@@ -239,7 +239,7 @@ export function useSessionPhase(base: string, askAll?: () => void) {
       const users = await proof
         .get<PickableUser[]>('/AIOStreams/Users')
         .catch(() => null);
-      // Left idle, a lone user without a PIN comes straight back.
+      // Away that long, a lone user without a PIN comes straight back.
       if (left && users?.length === 1 && !users[0].needs) {
         storage.remove(leftKey(base));
         noteActive(base);
@@ -427,7 +427,7 @@ export function useSessionPhase(base: string, askAll?: () => void) {
       const away = hiddenAt > 0 && Date.now() - hiddenAt >= AWAY_MS;
       hiddenAt = 0;
       const { phase, pick, askWho, askAll, askShared } = latest.current;
-      // The idle lock below asks then, for the PIN too.
+      // The lock below asks then, for the PIN too.
       if (isIdle(base)) return;
       if (
         !away ||
@@ -447,8 +447,9 @@ export function useSessionPhase(base: string, askAll?: () => void) {
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, [latest, base]);
 
-  // c38: half an hour without watching or using the app, and it asks who is
-  // watching, their PIN too. The key that ends the break does nothing else.
+  // c38: half an hour after leaving the app it asks who is watching, their PIN
+  // too. Open on the screen, whatever it shows, it doesn't count down. Until
+  // it has asked, keys and taps do nothing.
   const usedBy = phase.kind === 'ready' ? phase.user.Id : null;
   React.useEffect(() => {
     if (!usedBy) return;
@@ -468,15 +469,22 @@ export function useSessionPhase(base: string, askAll?: () => void) {
           .finally(() => (asking = false));
       return true;
     };
-    if (!isIdle(base)) noteActive(base);
+    const here = () => {
+      if (!document.hidden && !lock() && !asking) noteActive(base);
+    };
+    here();
     const onInput = (e: Event) => {
-      if (!asking && !isIdle(base)) return noteActive(base);
+      if (!asking && !isIdle(base)) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       lock();
     };
-    const onShown = () => void (document.hidden || lock());
-    const timer = setInterval(lock, 15_000);
+    // Leaving: the half hour counts from here.
+    const onShown = () => {
+      if (!document.hidden) return here();
+      if (!isIdle(base)) noteActive(base);
+    };
+    const timer = setInterval(here, 10_000);
     const inputs = ['keydown', 'pointerdown', 'wheel'] as const;
     for (const type of inputs)
       window.addEventListener(type, onInput, { capture: true, passive: false });
