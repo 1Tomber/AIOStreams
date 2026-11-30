@@ -1044,6 +1044,10 @@ msgstr "Ordner wechseln"
 msgid "Change reactions"
 msgstr "Reaktionen bearbeiten"
 
+#: src/app/sign-in/page.tsx
+msgid "Sign in or register on c38.net"
+msgstr "Auf c38.net anmelden oder registrieren"
+
 #: src/app/settings/account.tsx src/app/sign-in/page.tsx
 #: src/components/media/no-catalogs.tsx
 msgid "Change server"

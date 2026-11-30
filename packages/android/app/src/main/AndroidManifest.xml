@@ -66,6 +66,16 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="aiostreams" />
             </intent-filter>
+            <!-- c38: the end of signing in or up on c38.net in the browser. Only this path, so c38.net stays there. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="c38.net"
+                    android:path="/app/open" />
+            </intent-filter>
         </activity>
 
         <activity

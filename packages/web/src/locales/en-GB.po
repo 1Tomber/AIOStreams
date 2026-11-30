@@ -1087,6 +1087,10 @@ msgstr "Change folder"
 msgid "Change reactions"
 msgstr "Change reactions"
 
+#: src/app/sign-in/page.tsx
+msgid "Sign in or register on c38.net"
+msgstr "Sign in or register on c38.net"
+
 #: src/app/settings/account.tsx
 #: src/app/sign-in/page.tsx
 #: src/components/media/no-catalogs.tsx

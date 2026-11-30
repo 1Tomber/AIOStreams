@@ -127,7 +127,12 @@ export function Screen({
   );
 }
 
-export type SignInLink = { label: string; onClick: () => void };
+export type SignInLink = {
+  label: string;
+  onClick: () => void;
+  /** c38: its `data-c38`, for the server's CSS. */
+  c38?: string;
+};
 
 /** The ways off a sign-in screen. */
 export function LinkRow({ links }: { links: (SignInLink | false | null)[] }) {
@@ -144,6 +149,7 @@ export function LinkRow({ links }: { links: (SignInLink | false | null)[] }) {
           size="sm"
           intent="gray-subtle"
           className="rounded-full"
+          data-c38={link.c38}
           onClick={link.onClick}
         >
           {link.label}
@@ -478,17 +484,40 @@ function QuickConnectPage({
   }, []);
   const forgotten = expired && status.error instanceof JellyfinError;
   const codeSince = request.dataUpdatedAt;
+  // Back from the browser, where signing up can outlast the code: coming back
+  // counts as a key, and the code is checked at once.
+  const [shown, setShown] = React.useState(!document.hidden);
+  const { refetch } = status;
   React.useEffect(() => {
-    if (!forgotten || error || document.hidden) return;
+    const changed = () => {
+      setShown(!document.hidden);
+      if (document.hidden) return;
+      used.current = Date.now();
+      if (secret) void refetch();
+    };
+    document.addEventListener('visibilitychange', changed);
+    return () => document.removeEventListener('visibilitychange', changed);
+  }, [secret, refetch]);
+  React.useEffect(() => {
+    if (!forgotten || error || !shown) return;
     if (Date.now() - codeSince < SHORTEST_CODE_MS) return;
     if (Date.now() - used.current < FETCH_CODES_MS) setAttempt((n) => n + 1);
-  }, [forgotten, error, codeSince]);
+  }, [forgotten, error, shown, codeSince]);
 
   // c38 on a TV: the focus rests on the code, and on "New code" while there is one.
   const startHere = React.useRef<HTMLDivElement>(null);
   const newCode = React.useRef<HTMLButtonElement>(null);
   const offersNew = expired || request.isError || !!error;
   const startsOnCode = isC38(client) && !!currentHost().tv;
+  // Where this device has a browser to sign in or up in. The portal knows the app by a code it still has.
+  const portal =
+    isC38(client) &&
+    !currentHost().tv &&
+    request.data?.Code &&
+    !approved &&
+    !forgotten
+      ? `https://c38.net/code?c=${request.data.Code}&kind=Android`
+      : null;
   React.useEffect(() => {
     if (!startsOnCode) return;
     if (offersNew && newCode.current) focusOn(newCode.current);
@@ -568,6 +597,11 @@ function QuickConnectPage({
         )}
         <LinkRow
           links={[
+            !!portal && {
+              label: t`Sign in or register on c38.net`,
+              onClick: () => window.open(portal, '_blank', 'noopener'),
+              c38: 'portal-link',
+            },
             !!onBack && { label: t`Back`, onClick: onBack },
             !!onChangeServer && {
               label: t`Change server`,
