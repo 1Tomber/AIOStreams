@@ -2,8 +2,9 @@ import React from 'react';
 
 /** Outlasts index.html's exit animations. */
 const EXIT_MS = 750;
-/** c38: the move to the sign-in's logo. */
-const MOVE_MS = 550;
+/** c38: the fall onto the sign-in's logo, faster towards its end. */
+const MOVE_MS = 350;
+const MOVE_EASE = 'cubic-bezier(0.5, 0, 0.9, 0.6)';
 
 /** c38: set by index.html; resolves once its wordmark has locked. */
 declare global {
@@ -24,34 +25,87 @@ export function endSplash(): void {
   }, EXIT_MS);
 }
 
-/** The sign-in or profile screen's logo, which the start screen's wordmark moves to. */
+/** The sign-in or profile screen's logo, which the start screen's wordmark falls onto. */
 const logoOf = () =>
   document.querySelector<HTMLElement>(
     '[data-page="sign-in"] [data-ui="brand-logo"]'
   );
 
-function moveToLogo(splash: HTMLElement, logo: HTMLElement): void {
+/**
+ * Where the logo's frame is: the CSS that sets the logo names how far in from its
+ * box, top and bottom then left and right. Null where it doesn't.
+ */
+function frameOf(logo: HTMLElement): DOMRect | null {
+  const [v, h = v] = getComputedStyle(logo)
+    .getPropertyValue('--c38-logo-inset')
+    .trim()
+    .split(/\s+/)
+    .map((part) => parseFloat(part) / 100);
+  if (!(v >= 0 && v < 0.5 && h >= 0 && h < 0.5)) return null;
+  const box = logo.getBoundingClientRect();
+  return new DOMRect(
+    box.x + box.width * h,
+    box.y + box.height * v,
+    box.width * (1 - 2 * h),
+    box.height * (1 - 2 * v)
+  );
+}
+
+/* How the server's wordmark differs from the start screen's, in letter sizes: its frame's width, and where its letters
+ * stand, across and down. */
+const FRAME_EM = 122 / 56;
+const ACROSS_EM = [-0.046, -0.019, 0.03];
+const DOWN_EM = 0.0135;
+
+async function fallOnto(
+  splash: HTMLElement,
+  logo: HTMLElement,
+  to: DOMRect
+): Promise<void> {
   const word = splash.querySelector<HTMLElement>('.wm')!;
-  const glow = splash.querySelector<HTMLElement>('.wm-glow');
-  const from = word.getBoundingClientRect();
-  const to = logo.getBoundingClientRect();
-  // arrived.svg: 216 x 160, its frame 100 wide, fitted into the logo's box.
-  const scale = (100 * Math.min(to.width / 216, to.height / 160)) / from.width;
-  const x = to.x + to.width / 2 - (from.x + from.width / 2);
-  const y = to.y + to.height / 2 - (from.y + from.height / 2);
-  splash.style.pointerEvents = 'none';
-  splash.style.transition = `background-color ${MOVE_MS}ms ease-out`;
-  logo.style.opacity = '0';
-  word.style.transition = `transform ${MOVE_MS}ms cubic-bezier(0.3, 0.1, 0.2, 1)`;
-  requestAnimationFrame(() => {
-    if (glow) glow.style.opacity = '0';
-    splash.style.backgroundColor = 'transparent';
-    word.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+  const frame = word.querySelector<HTMLElement>('.wm-frame')!;
+  const from = frame.getBoundingClientRect();
+  const em = parseFloat(getComputedStyle(word).fontSize);
+  const scale = to.width / FRAME_EM / em;
+  const timing: KeyframeAnimationOptions = {
+    duration: MOVE_MS,
+    easing: MOVE_EASE,
+    fill: 'forwards',
+  };
+  const shift = (x: number, y: number, after = '') => ({
+    transform: `translate(${x}px, ${y}px) ${after}`,
   });
-  setTimeout(() => {
-    logo.style.opacity = '';
-    splash.remove();
-  }, MOVE_MS + 50);
+  splash.style.pointerEvents = 'none';
+  logo.style.opacity = '0';
+  splash
+    .querySelector('.wm-glow')
+    ?.animate({ opacity: 0 }, { duration: MOVE_MS, fill: 'forwards' });
+  const moves = [
+    word.animate(
+      shift(
+        to.x + to.width / 2 - (from.x + from.width / 2),
+        to.y + to.height / 2 - (from.y + from.height / 2),
+        `scale(${scale})`
+      ),
+      timing
+    ),
+    frame.animate(
+      {
+        transform: `scale(${to.width / scale / from.width}, ${to.height / scale / from.height})`,
+      },
+      timing
+    ),
+    ...[...word.querySelectorAll('.wm-ch')].map((letter, i) =>
+      letter.animate(shift(ACROSS_EM[i] * em, DOWN_EM * em), timing)
+    ),
+    splash.animate(
+      { backgroundColor: 'transparent' },
+      { duration: MOVE_MS, fill: 'forwards' }
+    ),
+  ];
+  await Promise.allSettled(moves.map((move) => move.finished));
+  logo.style.opacity = '';
+  splash.remove();
 }
 
 /** c38: what the sign-in's CSS sets its text in. One it doesn't name is ready at once. */
@@ -67,6 +121,10 @@ const fontsReady = () =>
 
 const frame = () => new Promise((done) => setTimeout(done, 50));
 
+const entering = (logo: HTMLElement) =>
+  !!logo.parentElement &&
+  getComputedStyle(logo.parentElement).transform !== 'none';
+
 /** c38: shuffles on until the page shows something, then reveals c38 and hands over. */
 async function reveal(): Promise<void> {
   // The sign-in page may still be loading what it needs; not forever.
@@ -78,7 +136,10 @@ async function reveal(): Promise<void> {
   const splash = document.getElementById('splash');
   if (!splash || splash.dataset.ending !== undefined) return;
   const logo = logoOf();
-  if (logo) moveToLogo(splash, logo);
+  // The page's own entrance scales the logo at first, which would put its frame elsewhere.
+  for (let i = 0; logo && i < 20 && entering(logo); i++) await frame();
+  const to = logo && frameOf(logo);
+  if (logo && to) await fallOnto(splash, logo, to);
   else endSplash();
 }
 

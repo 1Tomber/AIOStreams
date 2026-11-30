@@ -58,20 +58,17 @@
   color: #12110f;
 }
 
-/* Arriving from the start screen, the sign-in's and the profile screen's logo is the same still wordmark, where the
-   start screen's moves to (lib/splash.ts); the server's deciphering one would shuffle a second time. */
-html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
-  content: url('./arrived.svg') !important;
-  object-fit: contain;
-}
-
-/* Its size is the server's CSS's; this only where there is none. */
-:where(html[data-c38-arrived]) [data-page='sign-in'] [data-ui='brand-logo'] {
+/* The logo there: the server's still one (static/c38/c38-decipher-still.svg), its box and where its frame sits in it. */
+[data-page='sign-in']:is([data-name='servers'], [data-name='unreachable'])
+  [data-ui='brand-logo'] {
+  content: url('./logo.svg');
   width: 21rem;
   height: 15.5rem;
   max-width: none;
   max-height: none;
   margin-block: -3.6rem;
+  object-fit: contain;
+  --c38-logo-inset: 30% 21.76%;
 }
 
 /* The Quick Connect code's own QR code: the server's CSS hides its static one where this is. */
