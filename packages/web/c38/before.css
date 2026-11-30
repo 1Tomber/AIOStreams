@@ -1,0 +1,59 @@
+/* c38's look on the screens before a server is known (media/branding/app-style/app.css in the c38 repo has the rest,
+   which the server sends). Only there, and weak enough that the server's CSS and a person's own colours win. */
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next';
+  src: url('./AtkinsonHyperlegibleNext-Roman-latin.woff2') format('woff2');
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root:where(:has([data-name='servers'], [data-name='unreachable'])) {
+  --background: #070707;
+  --paper: #0a0a0a;
+  --color-gray-950: 12 12 11;
+  --color-gray-900: 19 18 17;
+  --color-gray-800: 30 30 28;
+  --color-gray-700: 49 48 44;
+  --color-gray-600: 82 79 73;
+  --color-gray-500: 119 115 106;
+  --color-gray-400: 156 151 139;
+  --color-gray-300: 189 182 168;
+  --color-gray-200: 212 205 189;
+  --color-gray-100: 226 218 202;
+  --color-gray-50: 235 228 210;
+  --color-brand-400: 255 179 79;
+  --color-brand-500: 255 166 48;
+  --color-brand-default: 255 166 48;
+  --color-brand-600: 217 141 41;
+  --brand: #ffc578;
+  font-family: 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+}
+
+[data-page='sign-in']:is([data-name='servers'], [data-name='unreachable']) {
+  font-family: 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+  background-color: #000;
+  background-image: url('./glow.png');
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+
+[data-page='sign-in']:is([data-name='servers'], [data-name='unreachable']) *,
+[data-page='sign-in']:is([data-name='servers'], [data-name='unreachable'])
+  *::before,
+[data-page='sign-in']:is([data-name='servers'], [data-name='unreachable'])
+  *::after {
+  border-radius: 0 !important;
+}
+
+[data-page='sign-in']:is([data-name='servers'], [data-name='unreachable'])
+  [data-ui='auth-card'] {
+  box-shadow: none;
+}
+
+[data-page='sign-in']:is([data-name='servers'], [data-name='unreachable'])
+  [data-ui='auth-card']
+  button[type='submit'] {
+  background-color: #ffa630;
+  color: #12110f;
+}
