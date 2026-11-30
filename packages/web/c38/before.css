@@ -110,6 +110,10 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
 }
 
 /* The digits of the code, without cells. */
+[data-c38='code-cells'] b {
+  font-weight: inherit;
+}
+
 [data-c38='code-cells'] {
   display: inline-flex;
   /* The space after the last digit, which would push them all to the left. */
@@ -248,6 +252,7 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
   line-height: 1;
   background: #1b1a17;
   border: 2px solid #837c6e;
+  overflow: clip;
 }
 
 /* The gap in the middle of the six digits is a column of its own. */
@@ -361,4 +366,50 @@ html[data-c38-arrived] [data-page='sign-in'] [data-ui='brand-logo'] {
   > p[data-c38='waiting']:nth-of-type(2)::after {
   content: ' neuer Code in ' counter(c38-min) ':'
     counter(c38-sec, decimal-leading-zero);
+}
+
+/* The digits drop into their squares from left to right, once the start screen's wordmark has reached the logo. Only
+   transform moves, which the graphics side does by itself. */
+@keyframes c38-digit {
+  from {
+    transform: translateY(-1.6em);
+  }
+  70% {
+    transform: translateY(0.06em);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@media not (prefers-reduced-motion: reduce) {
+  [data-tv] [data-c38='code-cells'] b {
+    animation: c38-digit 0.32s cubic-bezier(0.25, 0.7, 0.35, 1)
+      calc(0.1s * var(--c38-at, 0)) both;
+  }
+
+  html:has(#splash)[data-tv] [data-c38='code-cells'] b {
+    animation: none;
+    transform: translateY(-1.6em);
+  }
+
+  [data-c38='code-cells'] > :nth-child(2) {
+    --c38-at: 1;
+  }
+
+  [data-c38='code-cells'] > :nth-child(3) {
+    --c38-at: 2;
+  }
+
+  [data-c38='code-cells'] > :nth-child(4) {
+    --c38-at: 3;
+  }
+
+  [data-c38='code-cells'] > :nth-child(5) {
+    --c38-at: 4;
+  }
+
+  [data-c38='code-cells'] > :nth-child(6) {
+    --c38-at: 5;
+  }
 }

@@ -535,7 +535,9 @@ function QuickConnectPage({
               {isC38(client) && request.data.Code ? (
                 <span data-c38="code-cells">
                   {[...request.data.Code].map((digit, i) => (
-                    <span key={i}>{digit}</span>
+                    <span key={i}>
+                      <b key={request.data.Code}>{digit}</b>
+                    </span>
                   ))}
                 </span>
               ) : (
