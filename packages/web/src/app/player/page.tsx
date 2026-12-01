@@ -48,6 +48,7 @@ import type { EngineStream } from '@/lib/streams';
 import { PlaybackReporter } from '@/lib/playback/reporter';
 import { usePlaybackBrightness } from '@/lib/playback/brightness';
 import { currentHost } from '@/lib/hosts';
+import { useOpenPlayer } from '@/lib/playback/open';
 import { appBridge, appLog } from '@/lib/hosts/shell/bridge';
 import { useFeature } from '@/lib/jellyfin/server-info';
 import {
@@ -180,6 +181,7 @@ interface PlayerProps {
  * and no backdrop (see PageBackground).
  */
 export function usePlayerPage(enabled = true) {
+  useOpenPlayer(enabled);
   React.useLayoutEffect(() => {
     if (!enabled) return;
     const html = document.documentElement;
@@ -422,6 +424,8 @@ export function PlayerPage({
 /** The page of what the session plays, which the layout draws whether full or mini. */
 export function useSessionPage(mini: boolean) {
   usePlayerPage(!mini);
+  // c38: a mini player counts as open too, so no update is offered over it (lib/playback/open.ts).
+  useOpenPlayer();
   const host = currentHost();
   usePlayerFullscreen((!host.player || !!host.fullscreen) && !mini);
   const pip = useAppPip();
