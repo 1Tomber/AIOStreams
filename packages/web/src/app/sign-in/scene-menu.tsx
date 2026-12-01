@@ -7,7 +7,7 @@ import { dialogOpen, startOf } from '@/lib/input/focus';
 import { keyInput } from '@/lib/input/keys';
 import { useServerInfo } from '@/lib/jellyfin/server-info';
 
-/** What opens the menu, followed by OK. */
+/** What opens the menu. */
 const SEQUENCE = [
   'ArrowUp',
   'ArrowUp',
@@ -29,7 +29,7 @@ interface Scene {
   wave?: number | string | null;
 }
 
-/** Only watches the arrows, which move focus as ever; the OK that ends the sequence does nothing else. */
+/** Only watches the arrows, which move focus as ever. */
 function useSequence(on: boolean, run: () => void): void {
   const latest = React.useRef(run);
   React.useEffect(() => {
@@ -39,54 +39,23 @@ function useSequence(on: boolean, run: () => void): void {
     if (!on) return;
     let seen: string[] = [];
     let at = 0;
-    // Opens once OK is let go, or the same press would pick what the menu focuses.
-    let opening = false;
-    const swallow = (e: Event) => {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-    };
-    const typed = (e: KeyboardEvent) => {
-      if (opening) swallow(e);
-    };
-    const released = (e: KeyboardEvent) => {
-      if (!opening || keyInput(e) !== 'Enter') return;
-      opening = false;
-      swallow(e);
-      latest.current();
-    };
     const pressed = (e: KeyboardEvent) => {
       const input = keyInput(e);
-      if (!input) return;
-      // Its repeats, and what a press that could be held does when let go (lib/input's `replay`).
-      if (opening && input === 'Enter') return swallow(e);
-      if (isRepeat(e)) return;
-      const complete = seen.join() === SEQUENCE && e.timeStamp - at < PAUSE_MS;
+      if (!input || isRepeat(e)) return;
       if (e.timeStamp - at >= PAUSE_MS) seen = [];
       at = e.timeStamp;
-      if (
-        dialogOpen() ||
-        (e.target instanceof Element && isTextField(e.target))
-      ) {
-        seen = [];
-        return;
-      }
-      if (input === 'Enter' && complete) {
-        swallow(e);
-        seen = [];
-        opening = true;
-        return;
-      }
-      opening = false;
-      seen = input.startsWith('Arrow') ? [...seen, input].slice(-STEPS) : [];
+      const elsewhere =
+        dialogOpen() || (e.target instanceof Element && isTextField(e.target));
+      seen =
+        input.startsWith('Arrow') && !elsewhere
+          ? [...seen, input].slice(-STEPS)
+          : [];
+      if (seen.join() !== SEQUENCE) return;
+      seen = [];
+      latest.current();
     };
     window.addEventListener('keydown', pressed, true);
-    window.addEventListener('keypress', typed, true);
-    window.addEventListener('keyup', released, true);
-    return () => {
-      window.removeEventListener('keydown', pressed, true);
-      window.removeEventListener('keypress', typed, true);
-      window.removeEventListener('keyup', released, true);
-    };
+    return () => window.removeEventListener('keydown', pressed, true);
   }, [on]);
 }
 
