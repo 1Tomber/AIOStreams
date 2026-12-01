@@ -11,10 +11,12 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
+import androidx.lifecycle.Lifecycle
 import io.github.viren070.aiostreams.logs.AppLog
 import java.io.File
 import java.security.MessageDigest
@@ -35,10 +37,15 @@ import org.tukaani.xz.XZInputStream
  * Updates from the release feeds, as the desktop app's: each channel's newest
  * build sits on one release that every build replaces, with an `update.json`
  * naming the APK for each kind of processor. Installing asks the user.
+ *
+ * c38: looked for at every start (the page asks), on coming back to the app once
+ * the last look is an hour old, and hourly while it is open. Not while something
+ * plays, as it may download: then once that has ended.
  */
 class Updater(
     private val activity: ComponentActivity,
     private val beforeInstall: (then: () -> Unit) -> Unit,
+    private val playing: () -> Boolean,
     private val send: (JsonObject) -> Unit,
 ) {
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "updates") }
@@ -51,13 +58,37 @@ class Updater(
     /** Waiting on the user to let this app install apps. */
     private var installing = false
 
-    private class Ready(val file: File, val version: String)
+    private class Ready(val file: File, val version: String, val code: Long)
 
-    private val recheck = object : Runnable {
-        override fun run() {
-            check(null)
-            main.postDelayed(this, RECHECK_MS)
-        }
+    /** On the clock that also counts sleep. Zero for never, or when the last look failed. */
+    private var checkedAt = 0L
+    private var failed = false
+    /** One that came due while something played. */
+    private var due = false
+
+    private val recheck = Runnable {
+        schedule()
+        checkIfOld()
+    }
+
+    private fun schedule() {
+        main.removeCallbacks(recheck)
+        main.postDelayed(recheck, RECHECK_MS)
+    }
+
+    private fun checkIfOld() {
+        val now = SystemClock.elapsedRealtime()
+        // A little early, as the hourly look is timed from the same moment.
+        if (checkedAt != 0L && now - checkedAt < RECHECK_MS - SLACK_MS) return
+        // In the background it waits for the return.
+        if (!activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
+        due = playing()
+        if (!due) check(null)
+    }
+
+    /** Playback has changed: a look that waited for its end comes now. */
+    fun onPlayback() {
+        if (due && !playing()) checkIfOld()
     }
 
     private val results = object : BroadcastReceiver() {
@@ -84,7 +115,7 @@ class Updater(
             activity, results, IntentFilter(INSTALLED), ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         worker.execute { folder.deleteRecursively() }
-        main.postDelayed(recheck, RECHECK_MS)
+        schedule()
     }
 
     /** False for a message that isn't about updates. */
@@ -102,6 +133,8 @@ class Updater(
             installing = false
             worker.execute { apply() }
         }
+        // The page asks for the first one.
+        if (checkedAt != 0L || failed) checkIfOld()
     }
 
     fun release() {
@@ -111,16 +144,23 @@ class Updater(
     }
 
     /** `requested` null keeps the channel this copy came from. */
-    private fun check(requested: String?) = worker.execute {
+    private fun check(requested: String?) {
+        checkedAt = SystemClock.elapsedRealtime()
+        failed = false
+        due = false
+        schedule()
+        worker.execute { look(requested) }
+    }
+
+    private fun look(requested: String?) {
         // A build the release workflow didn't sign can't take its updates.
-        if (BuildConfig.DEBUG) return@execute report("off")
+        if (BuildConfig.DEBUG) return report("off")
         // c38 has one channel: a stored "nightly" would point at a folder that is not there.
         if (requested == "stable" && requested != channel) {
             channel = requested
             ready = null
         }
-        ready?.let { return@execute report("ready", it.version) }
-        report("checking")
+        if (ready == null) report("checking")
         try {
             val feed = "${BuildConfig.UPDATE_FEED}/${if (channel == "nightly") "android-nightly" else "android"}"
             val update = Json.parseToJsonElement(fetch("$feed/update.json").use { it.body.string() }).jsonObject
@@ -128,10 +168,11 @@ class Updater(
             val code = update["versionCode"]!!.jsonPrimitive.long
             AppLog.i(TAG, "feed has $version ($code), this is ${BuildConfig.VERSION_CODE}")
             // Android installs nothing older, so leaving nightlies waits for the next release.
-            if (code <= BuildConfig.VERSION_CODE) return@execute report("current")
+            if (code <= BuildConfig.VERSION_CODE) return report("current")
+            ready?.takeIf { code <= it.code }?.let { return report("ready", it.version) }
             val apks = update["apks"]!!.jsonObject
             val abi = Build.SUPPORTED_ABIS.firstOrNull { it in apks }
-                ?: return@execute report("error", error = activity.getString(R.string.update_no_build))
+                ?: return report("error", error = activity.getString(R.string.update_no_build))
             val apk = apks[abi]!!.jsonObject.let { it["packed"]?.jsonObject ?: it }
             val name = apk["name"]!!.jsonPrimitive.content
             report("downloading", version)
@@ -145,13 +186,20 @@ class Updater(
             AppLog.i(TAG, "downloaded $bytes bytes")
             if (sha256(file) != apk["sha256"]!!.jsonPrimitive.content) {
                 file.delete()
-                return@execute report("error", error = activity.getString(R.string.update_damaged))
+                return report("error", error = activity.getString(R.string.update_damaged))
             }
-            ready = Ready(file, version)
+            ready?.file?.takeIf { it != file }?.delete()
+            ready = Ready(file, version, code)
             AppLog.i(TAG, "$version is ready to install")
             report("ready", version)
         } catch (e: Exception) {
             AppLog.w(TAG, "update check", e)
+            // Right after waking there may be no network yet, so the next return looks again.
+            main.post {
+                failed = true
+                checkedAt = 0L
+            }
+            ready?.let { return report("ready", it.version) }
             report("error", error = e.message ?: e.javaClass.simpleName)
         }
     }
@@ -221,7 +269,8 @@ class Updater(
     private companion object {
         const val TAG = "updates"
         const val INSTALLED = "io.github.viren070.aiostreams.UPDATE_INSTALLED"
-        const val RECHECK_MS = 6 * 60 * 60 * 1000L
+        const val RECHECK_MS = 60 * 60 * 1000L
+        const val SLACK_MS = 10_000L
         const val XZ = ".xz"
         const val MAX_UNPACK_KB = 32 * 1024
 
