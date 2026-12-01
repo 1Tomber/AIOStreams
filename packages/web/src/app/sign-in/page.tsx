@@ -19,6 +19,7 @@ import {
 } from '@/lib/jellyfin/client';
 import { currentHost } from '@/lib/hosts';
 import { focusOn, useAction } from '@/lib/input';
+import { dialogOpen } from '@/lib/input/focus';
 import { configureUrl } from '@/lib/paths';
 import { useServerInfo } from '@/lib/jellyfin/server-info';
 import type { SavedServer } from '@/lib/jellyfin/servers';
@@ -27,6 +28,8 @@ import type {
   QuickConnectResult,
   UserDto,
 } from '@/lib/jellyfin/types';
+
+import { SceneMenu } from './scene-menu';
 
 /** Must match the server's `PIN_REQUIRED`. */
 // eslint-disable-next-line lingui/no-unlocalized-strings -- the server's word
@@ -123,6 +126,7 @@ export function Screen({
         </motion.div>
         {children}
       </div>
+      {(name === 'quick-connect' || name === 'user-picker') && <SceneMenu />}
     </div>
   );
 }
@@ -651,7 +655,7 @@ function QuickConnectPage({
     else location.href = url;
   };
   React.useEffect(() => {
-    if (!startsOnCode) return;
+    if (!startsOnCode || dialogOpen()) return;
     // Not from another button, as a code that has run out is mostly replaced by itself.
     const at = document.activeElement;
     if (
