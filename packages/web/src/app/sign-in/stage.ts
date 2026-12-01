@@ -5,7 +5,8 @@ export interface Scene {
   slug: string;
   title?: string;
   fsk?: number;
-  wave?: number | string | null;
+  /** Grows with every change to it. */
+  rev?: number | string | null;
   /** How long one round of it takes. */
   seconds?: number;
   file?: string;
