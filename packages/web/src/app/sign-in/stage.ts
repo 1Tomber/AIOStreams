@@ -1,0 +1,208 @@
+import { createLive } from '@/lib/live-value';
+
+/** c38: a scene the stickmen play on the logo, as the server's scenes.json lists it. */
+export interface Scene {
+  slug: string;
+  title?: string;
+  fsk?: number;
+  wave?: number | string | null;
+  /** How long one round of it takes. */
+  seconds?: number;
+  file?: string;
+  /** The same scene without the wait at its start. */
+  now?: string;
+}
+
+export interface SceneList {
+  /** In the server's order. */
+  scenes: Scene[];
+  state: 'loading' | 'ready' | 'failed';
+}
+
+/** What may go into the CSS below as it is. */
+const FILE = /^[\w.-]+(\?[\w.=&-]*)?$/;
+const FOLDER = '/static/c38/stage';
+const DEFAULT_SECONDS = 25;
+
+const durationOf = ({ seconds }: Scene) =>
+  (seconds && seconds >= 1 && seconds <= 600 ? seconds : DEFAULT_SECONDS) *
+  1000;
+
+function shuffled<T>(list: T[]): T[] {
+  const all = [...list];
+  for (let i = all.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [all[i], all[j]] = [all[j], all[i]];
+  }
+  return all;
+}
+
+const after = (list: Scene[], slug: string | null): Scene | undefined =>
+  list[(list.findIndex((s) => s.slug === slug) + 1) % list.length];
+
+/** The stage whose scene is on the page, as the next page's comes before the last one's goes. */
+let current: Stage | null = null;
+
+/**
+ * Plays the scenes on the logo, through the server's CSS: shuffled and one after
+ * another, until one is picked, which repeats or plays on in the server's order.
+ */
+export class Stage {
+  readonly list = createLive<SceneList>({ scenes: [], state: 'loading' });
+  readonly playing = createLive<string | null>(null);
+  readonly continuous = createLive(false);
+
+  private queue: Scene[] = [];
+  private picked = false;
+  private since = 0;
+  private lasts = 0;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private image: string | null = null;
+  /** Grows with every scene put on, so one that loads late doesn't replace a later one. */
+  private put = 0;
+  private asked = 0;
+  private over = false;
+
+  constructor(private readonly server: string) {
+    current = this;
+  }
+
+  async start(): Promise<void> {
+    await this.reload();
+    // The server's CSS shows nothing until the start screen has gone.
+    while (document.getElementById('splash') && !this.over)
+      await new Promise((done) => setTimeout(done, 50));
+    if (this.over || this.picked) return;
+    this.queue = shuffled(this.list.get().scenes);
+    void this.play(this.queue[0]);
+  }
+
+  stop(): void {
+    this.over = true;
+    clearTimeout(this.timer);
+    document.removeEventListener('visibilitychange', this.shown);
+    if (current === this) {
+      current = null;
+      const { dataset, style } = document.documentElement;
+      delete dataset.c38Scene;
+      style.removeProperty('--c38-scene-image');
+    }
+    this.drop();
+  }
+
+  /** The list there is stays until the next one has come. */
+  async reload(): Promise<void> {
+    const ask = ++this.asked;
+    const { scenes } = this.list.get();
+    this.list.set({ scenes, state: 'loading' });
+    let next: SceneList;
+    try {
+      const r = await fetch(`${this.server}${FOLDER}/scenes.json`, {
+        cache: 'no-cache',
+      });
+      if (!r.ok) throw new Error();
+      const got = (await r.json()) as { scenes?: Scene[] };
+      next = {
+        scenes: (got.scenes ?? []).filter((s) =>
+          /^[\w-]+$/.test(s?.slug ?? '')
+        ),
+        state: 'ready',
+      };
+    } catch {
+      next = { scenes, state: 'failed' };
+    }
+    if (ask !== this.asked || this.over) return;
+    this.list.set(next);
+    // The running round keeps its order; what is new joins at its end.
+    const bySlug = new Map(next.scenes.map((s) => [s.slug, s]));
+    const had = new Set(this.queue.map((s) => s.slug));
+    this.queue = [
+      ...this.queue.flatMap((s) => bySlug.get(s.slug) ?? []),
+      ...(this.queue.length
+        ? shuffled(next.scenes.filter((s) => !had.has(s.slug)))
+        : []),
+    ];
+  }
+
+  pick(scene: Scene): void {
+    this.picked = true;
+    void this.play(scene);
+  }
+
+  toggle(): void {
+    this.continuous.set(!this.continuous.get());
+    if (!this.picked) return;
+    clearTimeout(this.timer);
+    // One that is still loading sees to it itself.
+    if (!this.continuous.get() || !this.lasts) return;
+    // At the end of the round it is in.
+    const passed = (performance.now() - this.since) % this.lasts;
+    this.then(this.lasts - passed);
+  }
+
+  private async play(scene: Scene | undefined): Promise<void> {
+    clearTimeout(this.timer);
+    if (!scene) return;
+    const put = ++this.put;
+    this.playing.set(scene.slug);
+    this.lasts = 0;
+    const image = await this.load(scene);
+    if (put !== this.put || this.over || current !== this) {
+      if (image?.startsWith('blob:')) URL.revokeObjectURL(image);
+      return;
+    }
+    const { dataset, style } = document.documentElement;
+    if (image) style.setProperty('--c38-scene-image', `url("${image}")`);
+    else style.removeProperty('--c38-scene-image');
+    dataset.c38Scene = scene.slug;
+    this.drop();
+    this.image = image;
+    this.since = performance.now();
+    this.lasts = durationOf(scene);
+    // One that repeats does so by itself, as every scene's picture loops.
+    if (!this.picked || this.continuous.get()) this.then(this.lasts);
+  }
+
+  private then(ms: number): void {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      if (!document.hidden) return this.next();
+      document.addEventListener('visibilitychange', this.shown);
+    }, ms);
+  }
+
+  private readonly shown = () => {
+    if (document.hidden) return;
+    document.removeEventListener('visibilitychange', this.shown);
+    // It may have been stopped, or another picked, while behind another app.
+    if (!this.over && (!this.picked || this.continuous.get())) this.next();
+  };
+
+  private next(): void {
+    const list = this.picked ? this.list.get().scenes : this.queue;
+    void this.play(after(list, this.playing.get()));
+  }
+
+  /**
+   * A copy of its own for every play: a picture shown again at the same address
+   * would go on from where its clock has got to.
+   */
+  private async load({ now, file }: Scene): Promise<string | null> {
+    const name = [now, file].find((one) => FILE.test(one ?? ''));
+    if (!name) return null;
+    const url = `${this.server}${FOLDER}/${name}`;
+    try {
+      const r = await fetch(url);
+      if (!r.ok) return url;
+      const svg = new Blob([await r.blob()], { type: 'image/svg+xml' });
+      return URL.createObjectURL(svg);
+    } catch {
+      return url;
+    }
+  }
+
+  private drop(): void {
+    if (this.image?.startsWith('blob:')) URL.revokeObjectURL(this.image);
+    this.image = null;
+  }
+}

@@ -29,7 +29,7 @@ import type {
   UserDto,
 } from '@/lib/jellyfin/types';
 
-import { SceneMenu } from './scene-menu';
+import { Scenes } from './scene-menu';
 
 /** Must match the server's `PIN_REQUIRED`. */
 // eslint-disable-next-line lingui/no-unlocalized-strings -- the server's word
@@ -126,7 +126,7 @@ export function Screen({
         </motion.div>
         {children}
       </div>
-      {(name === 'quick-connect' || name === 'user-picker') && <SceneMenu />}
+      {(name === 'quick-connect' || name === 'user-picker') && <Scenes />}
     </div>
   );
 }
