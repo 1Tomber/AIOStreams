@@ -216,7 +216,11 @@ class MainActivity : ComponentActivity() {
         )
         Engines.send = { json -> runOnUiThread { page.send(json) } }
         Engines.start(this)
-        updater = Updater(this, ::askForNotifications) { page.send(it) }
+        updater = Updater(
+            this,
+            ::askForNotifications,
+            playing = { player.session.playbackState != Player.STATE_IDLE },
+        ) { page.send(it) }
         dreams = Dreams(this) { began ->
             page.send(buildJsonObject {
                 put("type", "dreaming")
@@ -527,6 +531,7 @@ class MainActivity : ComponentActivity() {
         screen.keepAwake(playing)
         focus.update(playing)
         pip.update(playing && session.item?.pip == true, session.videoSize)
+        updater.onPlayback()
         noteDoing()
     }
 
