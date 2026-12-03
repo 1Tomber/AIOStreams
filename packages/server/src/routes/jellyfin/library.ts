@@ -1691,7 +1691,8 @@ async function hintItems(
       term,
       limit,
       kinds,
-      ctx.userData
+      ctx.userData,
+      true
     );
     return itemsFromPreviews(ctx, previews);
   }
