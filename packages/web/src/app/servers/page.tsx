@@ -53,6 +53,9 @@ import {
   useShake,
 } from '@/app/sign-in/page';
 
+/** c38: what the field holds until one is typed, as the server the app is for. */
+const OWN_SERVER = 'https://aio.c38.net';
+
 function AddServer({
   initial,
   onAdded,
@@ -62,7 +65,11 @@ function AddServer({
   onAdded(server: SavedServer): void;
   onBack?: () => void;
 }) {
-  const [address, setAddress] = React.useState(initial ?? '');
+  const [address, setAddress] = React.useState(initial || OWN_SERVER);
+  // Selected while it is the one filled in, so what is typed takes its place;
+  // a tap would only put the caret in it, so the first after focus selects too.
+  const fresh = React.useRef(false);
+  const own = address === OWN_SERVER;
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [scope, shake] = useShake<HTMLFormElement>();
@@ -92,9 +99,7 @@ function AddServer({
           <Trans>Add a server</Trans>
         </h1>
         <p className="text-sm text-[--muted]">
-          <Trans>
-            The address of your media server.
-          </Trans>
+          <Trans>The address of your media server.</Trans>
         </p>
       </div>
       <TextInput
@@ -102,6 +107,14 @@ function AddServer({
         placeholder="https://media.example.com"
         value={address}
         onValueChange={setAddress}
+        onFocus={(e) => {
+          fresh.current = own;
+          if (own) e.currentTarget.select();
+        }}
+        onClick={(e) => {
+          if (fresh.current && own) e.currentTarget.select();
+          fresh.current = false;
+        }}
         autoComplete="url"
         spellCheck={false}
         autoFocus
