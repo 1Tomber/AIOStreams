@@ -989,17 +989,31 @@ async function catalogKinds(
   return knownCatalogKinds(userData, catalog);
 }
 
+/**
+ * c38: catalogs the suggestions while typing leave out: AIOMetadata's AI Search
+ * (`<addon>.gemini.search`). It answers in seconds and costs an LLM call per
+ * query, so asking it on every typing pause would hold each suggestion for the
+ * AI and spend a call per prefix. The full search still asks it.
+ */
+export function skippedInSuggestions(c: Catalog): boolean {
+  return /(^|\.)gemini\.search$/.test(c.id);
+}
+
 export async function searchCatalogs(
   engine: AIOStreams,
   term: string,
   limit: number,
   kinds?: ContentKind[],
-  userData?: UserData
+  userData?: UserData,
+  forSuggestions = false
 ): Promise<MetaPreview[]> {
   const wanted = kinds ? new Set(kinds) : null;
   if (wanted && !wanted.size) return [];
   const searchable = ((engine.getCatalogs() ?? []) as Catalog[]).filter(
-    (c) => isSearchable(c) && c.type !== 'person'
+    (c) =>
+      isSearchable(c) &&
+      c.type !== 'person' &&
+      !(forSuggestions && skippedInSuggestions(c))
   );
   const evidence = userData
     ? await Promise.all(searchable.map((c) => cachedEvidence(userData, c)))
