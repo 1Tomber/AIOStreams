@@ -1126,6 +1126,61 @@ export class WatchStateRepository {
     return removed;
   }
 
+  /**
+   * Watched marks made here that this addon's complete set lists: the addon
+   * holds them now, so a later set without them means someone unmarked them.
+   * Any local write clears `sink_id` again.
+   */
+  static async confirmLocalMarks(
+    scope: WatchScope,
+    sinkId: string,
+    keys: string[],
+    db: DbDriver = getDb()
+  ): Promise<void> {
+    for (let i = 0; i < keys.length; i += CHUNK) {
+      const slice = keys.slice(i, i + CHUNK);
+      await db.exec(
+        sql`UPDATE watch_state SET sink_id = ${sinkId}
+             WHERE uuid = ${scope.uuid} AND persona = ${scope.profile}
+               AND origin = 'local' AND played = 1 AND sink_id IS NULL
+               AND item_key IN (${join(slice.map((k) => sql`${k}`))})`
+      );
+    }
+  }
+
+  /**
+   * Confirmed local marks the addon's complete set no longer lists: unmarked
+   * elsewhere. The row stays, with its position and history; only the mark goes.
+   */
+  static async unmarkDroppedLocal(
+    scope: WatchScope,
+    sinkId: string,
+    listed: ReadonlySet<string>,
+    db: DbDriver = getDb()
+  ): Promise<number> {
+    const candidates = sql`uuid = ${scope.uuid} AND persona = ${scope.profile}
+             AND origin = 'local' AND sink_id = ${sinkId} AND played = 1`;
+    const rows = await db.query<{ item_key: string; match_key: string | null }>(
+      sql`SELECT item_key, match_key FROM watch_state WHERE ${candidates}`
+    );
+    const gone = rows
+      .filter(
+        (r) =>
+          !listed.has(r.item_key) && !(r.match_key && listed.has(r.match_key))
+      )
+      .map((r) => r.item_key);
+    let unmarked = 0;
+    for (let i = 0; i < gone.length; i += CHUNK) {
+      const res = await db.exec(
+        sql`UPDATE watch_state SET played = 0, sink_id = NULL
+             WHERE ${candidates}
+               AND item_key IN (${join(gone.slice(i, i + CHUNK).map((k) => sql`${k}`))})`
+      );
+      unmarked += res.rowCount ?? 0;
+    }
+    return unmarked;
+  }
+
   /** Rewatch points an addon set and no longer lists; the watched mark stays. */
   static async clearStaleRewatches(
     scope: WatchScope,
