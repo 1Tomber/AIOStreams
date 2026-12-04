@@ -84,6 +84,16 @@ export const jellyfinSchema = {
     secret: false,
     ui: { min: 0, max: 500 },
   },
+  discoverFolder: {
+    schema: z.string().max(60),
+    default: '',
+    label: 'Discover folder',
+    description:
+      'A name here groups every catalog a configuration shows only on Discover (`onlyOnDiscover`) into one library of that name, one folder per catalog, instead of a library each; the home screen shows them as before (no latest row). Empty: a library each.',
+    env: 'JELLYFIN_DISCOVER_FOLDER',
+    requiresRestart: false,
+    secret: false,
+  },
   catalogConcurrency: {
     schema: z.number().int().min(1).max(64),
     default: 8,

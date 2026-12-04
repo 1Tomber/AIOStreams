@@ -316,6 +316,8 @@ export function canonicalDescriptor(d: JellyfinDescriptor): string {
       return `source|${d.h}`;
     case 'livetv':
       return 'livetv';
+    case 'discover':
+      return 'discover';
     case 'program':
       return `program|${d.t}|${d.i}|${d.at}`;
   }
@@ -367,6 +369,8 @@ export function viewId(type: string, catalogId: string): string {
 }
 
 export const LIVE_TV_VIEW_ID = marked(MARK_VIEW, 'livetv');
+
+export const DISCOVER_VIEW_ID = marked(MARK_VIEW, 'discover');
 
 const MINUTE_MS = 60_000;
 
@@ -440,6 +444,8 @@ export function encodeItemId(d: JellyfinDescriptor): string {
       return d.h;
     case 'livetv':
       return LIVE_TV_VIEW_ID;
+    case 'discover':
+      return DISCOVER_VIEW_ID;
     case 'program':
       return programId(d);
     default: {
@@ -499,6 +505,8 @@ export async function decodeItemId(
     case MARK_VIEW: {
       if (hex === LIVE_TV_VIEW_ID)
         return { kind: 'descriptor', descriptor: { k: 'livetv' } };
+      if (hex === DISCOVER_VIEW_ID)
+        return { kind: 'descriptor', descriptor: { k: 'discover' } };
       for (const c of scope.catalogs ?? []) {
         if (viewId(c.type, c.id) === hex) {
           return {

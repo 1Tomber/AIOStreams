@@ -34,6 +34,7 @@ import {
   liveCatalogs,
   listViews,
   requiresGenre,
+  discoverOnly,
   searchCatalogs,
   seriesIdOf,
   seriesKeyOf,
@@ -65,6 +66,7 @@ import {
   caughtUpOn,
   decodeForRequest,
   decodeItemForRequest,
+  discoverFolders,
   isBoxsetCatalog,
   isBoxsetEntry,
   episodesForSeries,
@@ -543,6 +545,19 @@ async function handleItems(
     return;
   }
 
+  // The Discover library (JELLYFIN_DISCOVER_FOLDER): its folders, one per catalog shown only on Discover.
+  if (pd?.k === 'discover') {
+    const folders = await discoverFolders(ctx);
+    send(
+      req,
+      res,
+      folders.slice(startIndex, startIndex + limit),
+      folders.length,
+      startIndex
+    );
+    return;
+  }
+
   // A collection meta is a BoxSet whatever type it is served as.
   const collectionParent =
     pd?.k === 'series'
@@ -770,7 +785,11 @@ async function handleItems(
     if (
       !catalog ||
       !catalogCanList(types) ||
-      (requiresGenre(catalog) && !genreFromId && !searchTerm)
+      (requiresGenre(catalog) &&
+        !genreFromId &&
+        !searchTerm &&
+        // A folder of the Discover library opens with its default genre ('None': everything).
+        !discoverOnly(ctx.userData)(catalog))
     ) {
       send(req, res, [], 0, startIndex);
       return;
