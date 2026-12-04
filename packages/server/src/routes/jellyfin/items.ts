@@ -25,6 +25,9 @@ import {
   withPersonDetails,
   buildSeason,
   buildView,
+  buildDiscoverView,
+  asDiscoverFolder,
+  discoverOnly,
   liveCatalogs,
   Cache,
   collectionMembers,
@@ -257,6 +260,7 @@ export async function attachUserData(
       d.k === 'part' ||
       d.k === 'season' ||
       d.k === 'livetv' ||
+      d.k === 'discover' ||
       d.k === 'program'
     )
       continue;
@@ -391,7 +395,33 @@ export async function viewItems(
   ctx: JellyfinRequestContext
 ): Promise<JellyfinItem[]> {
   const views = await ctx.views();
-  return views.map((v) => buildView(ctx.build, v.catalog, v.collectionType));
+  const inFolder = discoverOnly(ctx.userData);
+  const top = views.filter((v) => !inFolder(v.catalog));
+  const folder = views.length - top.length;
+  return [
+    ...top.map((v) => buildView(ctx.build, v.catalog, v.collectionType)),
+    ...(folder
+      ? [
+          buildDiscoverView(
+            ctx.build,
+            appConfig.jellyfin.discoverFolder.trim(),
+            folder
+          ),
+        ]
+      : []),
+  ];
+}
+
+/** The catalogs shown only on Discover, as folders of the Discover library, in the configuration's order. */
+export async function discoverFolders(
+  ctx: JellyfinRequestContext
+): Promise<JellyfinItem[]> {
+  const inFolder = discoverOnly(ctx.userData);
+  return (await ctx.views())
+    .filter((v) => inFolder(v.catalog))
+    .map((v) =>
+      asDiscoverFolder(buildView(ctx.build, v.catalog, v.collectionType))
+    );
 }
 
 /** The libraries, Live TV when there are channels, and as in Jellyfin once the user has a playlist, their folder. */
@@ -622,11 +652,24 @@ export async function itemFromDescriptor(
       const catalog = findCatalog(engine, d.t, d.c);
       if (!catalog) return null;
       const view = (await ctx.views()).find((v) => v.catalog === catalog);
-      return buildView(
+      const built = buildView(
         ctx.build,
         catalog,
         view ? view.collectionType : viewCollectionType(catalog, [])
       );
+      return discoverOnly(ctx.userData)(catalog)
+        ? asDiscoverFolder(built)
+        : built;
+    }
+    case 'discover': {
+      const folders = await discoverFolders(ctx);
+      return folders.length
+        ? buildDiscoverView(
+            ctx.build,
+            appConfig.jellyfin.discoverFolder.trim(),
+            folders.length
+          )
+        : null;
     }
     case 'genre':
       return buildGenre(ctx.build, d.t, d.c, d.g);
