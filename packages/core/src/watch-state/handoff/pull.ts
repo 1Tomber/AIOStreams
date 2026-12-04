@@ -566,6 +566,7 @@ async function importWatched(
 
   const rows: ImportRow[] = [];
   const listed: string[] = [];
+  const confirmed: string[] = [];
   let skipped = 0;
 
   const write = (
@@ -573,6 +574,10 @@ async function importWatched(
     identity: WatchIdentity,
     existing?: WatchStateRow
   ) => {
+    // The addon holds a mark made here, echo window or not.
+    if (existing?.origin === 'local' && existing.played && !existing.sinkId) {
+      confirmed.push(key);
+    }
     if (ownRows(key).some((row) => row.played || !mayImport(row, now, now))) {
       skipped++;
       return;
@@ -646,6 +651,7 @@ async function importWatched(
     );
   }
 
+  await WatchStateRepository.confirmLocalMarks(scope, sink.id, confirmed, db);
   await WatchStateRepository.upsertImports(scope, rows, db);
   for (const row of rows) listed.push(row.identity.itemKey);
   return {
@@ -1096,6 +1102,13 @@ async function importState(
         imported,
         tx
       );
+      // A mark made here that the addon held and no longer lists was unmarked elsewhere.
+      removed += await WatchStateRepository.unmarkDroppedLocal(
+        scope,
+        sink.id,
+        new Set(watchedKeysOf(payload.watched)),
+        tx
+      );
 
       // Complete when present, like the watchlist.
       if (payload.watched.dropped) {
@@ -1271,4 +1284,58 @@ export function refreshSinkIfStale(sink: SinkRow): void {
     if (!claimed) return;
     await pullSink(sink, token);
   })().catch(() => undefined);
+}
+
+/** A nudge reads an addon at most this often; the claim holds off the rest. */
+const NUDGE_MIN_GAP_MS = 2_000;
+/** A nudge that finds a read under way waits for it this long, a few times. */
+const NUDGE_RETRY_MS = 3_000;
+const NUDGE_RETRIES = 3;
+
+function nudgeOne(sink: SinkRow, tries: number): void {
+  const token = `${TaskManager.instanceId}:${randomUUID()}`;
+  const now = Date.now();
+  void (async () => {
+    const claimed = await PlaybackHandoffRepository.claimPullSink(
+      sink.id,
+      token,
+      now,
+      pullLeaseMs(),
+      now - NUDGE_MIN_GAP_MS
+    );
+    if (claimed) {
+      await pullSink(sink, token);
+      return;
+    }
+    // A read already under way may have fetched before the news.
+    if (tries > 0) {
+      setTimeout(() => nudgeOne(sink, tries - 1), NUDGE_RETRY_MS).unref?.();
+    }
+  })().catch(() => undefined);
+}
+
+/**
+ * An addon says its state changed: every profile reading it reads now, rather
+ * than at its next scheduled read. The address is the addon's manifest URL,
+ * which for a tracker addon holds its secret, so an unknown one changes nothing
+ * and says so to nobody. Never awaited by the caller.
+ */
+export async function nudgeSinks(manifestUrl: string): Promise<number> {
+  if (!appConfig.watchState.pullEnabled) return 0;
+  let url: URL;
+  try {
+    url = new URL(manifestUrl.replace('stremio://', 'https://'));
+  } catch {
+    return 0;
+  }
+  // As resolve.ts derives an addon's base.
+  const baseUrl = url
+    .toString()
+    .split('?')[0]
+    .split('/')
+    .slice(0, -1)
+    .join('/');
+  const sinks = await PlaybackHandoffRepository.listPullSinksAt(baseUrl);
+  for (const sink of sinks) nudgeOne(sink, NUDGE_RETRIES);
+  return sinks.length;
 }
