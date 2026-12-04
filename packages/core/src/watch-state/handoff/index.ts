@@ -14,6 +14,7 @@ export {
 export {
   pullPlaybackState,
   pullSink,
+  nudgeSinks,
   refreshSinkIfStale,
   type PullOutcome,
 } from './pull.js';

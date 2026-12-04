@@ -20,6 +20,7 @@ import {
   usenetApi,
   engineApi,
   jellyfinApi,
+  watchStateApi,
   mediaInfoApi,
   communityApi,
   reportsApi,
@@ -167,6 +168,7 @@ apiRouter.use('/dashboard', dashboardApi);
 apiRouter.use('/usenet', usenetApi);
 apiRouter.use('/engine', engineApi);
 apiRouter.use('/jellyfin', jellyfinApi);
+apiRouter.use('/watch-state', watchStateApi);
 apiRouter.use('/sabnzbd', sabnzbdRouter);
 apiRouter.use('/qbittorrent', qbittorrentRouter);
 apiRouter.use('/newznab', createNabRouter('newznab'));

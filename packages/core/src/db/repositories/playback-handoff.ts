@@ -760,6 +760,17 @@ export class PlaybackHandoffRepository {
    * The staleness check and the claim must be one statement: `last_pull_at` is
    * written only when a read finishes, so concurrent shelves all read it stale.
    */
+  /** Readable addons at one address, for an addon that says it has news. */
+  static async listPullSinksAt(baseUrl: string): Promise<SinkRow[]> {
+    const rows = await getDb().query<DbSink>(
+      sql`SELECT * FROM watch_sinks
+           WHERE base_url = ${baseUrl}
+             AND pull_url IS NOT NULL
+             AND retired_at IS NULL`
+    );
+    return rows.map(toSink);
+  }
+
   static async claimPullSink(
     id: string,
     token: string,
