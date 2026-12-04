@@ -65,6 +65,7 @@ import {
   caughtUpOn,
   decodeForRequest,
   decodeItemForRequest,
+  discoverFolders,
   isBoxsetCatalog,
   isBoxsetEntry,
   episodesForSeries,
@@ -540,6 +541,19 @@ async function handleItems(
       genre,
     });
     send(req, res, await channelListItems(ctx, channels), total, startIndex);
+    return;
+  }
+
+  // The Discover library (JELLYFIN_DISCOVER_FOLDER): its folders, one per catalog shown only on Discover.
+  if (pd?.k === 'discover') {
+    const folders = await discoverFolders(ctx);
+    send(
+      req,
+      res,
+      folders.slice(startIndex, startIndex + limit),
+      folders.length,
+      startIndex
+    );
     return;
   }
 

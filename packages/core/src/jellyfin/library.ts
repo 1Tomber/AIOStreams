@@ -61,6 +61,27 @@ export function isSearchable(c: Catalog): boolean {
   return supportsExtra(c, 'search');
 }
 
+/**
+ * The catalogs this configuration shows only on Discover, when they go into one
+ * library (`JELLYFIN_DISCOVER_FOLDER`): `onlyOnDiscover` in its catalog
+ * modifications, which AIOStreams applied as a required genre. Empty when no
+ * folder name is set.
+ */
+export function discoverOnly(
+  userData: UserData,
+  folder: string = appConfig.jellyfin.discoverFolder
+): (c: Catalog) => boolean {
+  if (!folder.trim()) return () => false;
+  const keys = new Set(
+    (userData.catalogModifications ?? [])
+      .filter((m) => m.onlyOnDiscover)
+      .map((m) => `${m.type}|${m.id}`)
+  );
+  return (c) =>
+    keys.has(`${c.type}|${c.id}`) &&
+    !!c.extra?.some((e) => e.name === 'genre' && e.isRequired);
+}
+
 /** Libraries are the user's catalogs, in their order. */
 export function exposedCatalogs(engine: AIOStreams): Catalog[] {
   return ((engine.getCatalogs() ?? []) as Catalog[]).filter(isBrowsable);
