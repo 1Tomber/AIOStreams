@@ -14,6 +14,7 @@ import {
   type Enrichment,
 } from './enrichment.js';
 import {
+  DISCOVER_VIEW_ID,
   encodeItemId,
   genreId,
   personId,
@@ -364,6 +365,29 @@ export function buildView(
     ...(requiresGenre(catalog) && { aiostreams: { genreRequired: true } }),
     _aio: { descriptor: { k: 'view', t: catalog.type, c: catalog.id } },
   };
+}
+
+/** The library that holds the catalogs shown only on Discover (`JELLYFIN_DISCOVER_FOLDER`). */
+export function buildDiscoverView(
+  ctx: ItemBuildContext,
+  name: string,
+  count: number
+): JellyfinItem {
+  return {
+    ...baseItem(ctx, DISCOVER_VIEW_ID, name, 'CollectionFolder', true),
+    CollectionType: 'folders',
+    DisplayPreferencesId: DISCOVER_VIEW_ID,
+    ChildCount: count,
+    Path: '/aiostreams/discover',
+    PrimaryImageAspectRatio: 1.7777,
+    _aio: { descriptor: { k: 'discover' } },
+  };
+}
+
+/** A catalog's library as a folder in the Discover library: no collection type of its own. */
+export function asDiscoverFolder(view: JellyfinItem): JellyfinItem {
+  const { CollectionType: _collectionType, ...rest } = view;
+  return { ...rest, Type: 'Folder', ParentId: DISCOVER_VIEW_ID };
 }
 
 export function buildPlaylistsFolder(ctx: ItemBuildContext): JellyfinItem {
