@@ -9,7 +9,7 @@ import { dialogOpen, startOf } from '@/lib/input/focus';
 import { keyInput } from '@/lib/input/keys';
 import { useServerInfo } from '@/lib/jellyfin/server-info';
 import { useLive } from '@/lib/live-value';
-import { Stage } from './stage';
+import { Stage, type StagePage } from './stage';
 
 /** What opens the menu. */
 const SEQUENCE = [
@@ -307,7 +307,7 @@ function ScrollList({ children }: { children: React.ReactNode }) {
 }
 
 /** c38: the scenes the stickmen play on the logo, and on TVs a hidden menu of them, for review. */
-export function Scenes() {
+export function Scenes({ page }: { page: StagePage }) {
   const { logo } = useServerInfo();
   const server = React.useMemo(() => {
     try {
@@ -323,14 +323,14 @@ export function Scenes() {
   React.useEffect(() => {
     if (!server || matchMedia('(prefers-reduced-motion: reduce)').matches)
       return;
-    const next = new Stage(server);
+    const next = new Stage(server, page);
     setStage(next);
     void next.start();
     return () => {
       next.stop();
       setStage(null);
     };
-  }, [server]);
+  }, [server, page]);
 
   const [open, setOpen] = React.useState(false);
   useSequence(!!stage && !!currentHost().tv && !open, () => setOpen(true));

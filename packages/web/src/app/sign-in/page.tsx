@@ -129,7 +129,9 @@ export function Screen({
         </motion.div>
         {children}
       </div>
-      {(name === 'quick-connect' || name === 'user-picker') && <Scenes />}
+      {(name === 'quick-connect' || name === 'user-picker') && (
+        <Scenes page={name} />
+      )}
     </div>
   );
 }
