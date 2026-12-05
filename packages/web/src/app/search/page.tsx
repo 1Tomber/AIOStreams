@@ -35,7 +35,7 @@ import { settings, useSetting } from '@/lib/settings';
 import { linkProblem, parseLink, type PlayLink } from '@/lib/playback/links';
 import { useSearchHistory } from './search-history';
 import { cardImages, cardShape, animatedPosterOf } from '@/lib/artwork/urls';
-import { itemSubtitle, progressOf } from '@/lib/format';
+import { itemSubtitle, progressOf, yearsOf } from '@/lib/format';
 import { href, itemPath, navigate, to } from '@/lib/paths';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 import { PageBody } from '@/components/shell/page';
@@ -207,7 +207,7 @@ export function SearchPage({ initialTerm }: { initialTerm: string }) {
               <TermButton
                 icon={<BiSearch />}
                 label={hint.Name ?? ''}
-                detail={hint.ProductionYear?.toString()}
+                detail={yearsOf(hint) || undefined}
                 onClick={() => choose(hint.Name ?? '')}
               />
             </li>

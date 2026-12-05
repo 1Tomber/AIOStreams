@@ -14,6 +14,7 @@ import {
   itemSubtitle,
   ticksToMs,
   pickable,
+  yearsOf,
 } from '@/lib/format';
 import { landscapeUrl, posterUrl } from '@/lib/artwork/urls';
 import { useRestoreFocus } from '@/lib/input';
@@ -417,8 +418,6 @@ function detailLine(item: BaseItemDto): string {
   const first =
     item.Type === 'Episode'
       ? episodeCode(item.ParentIndexNumber, item.IndexNumber)
-      : item.ProductionYear
-        ? String(item.ProductionYear)
-        : '';
+      : yearsOf(item);
   return [first, item.Type !== 'Series' && runtime].filter(Boolean).join(' · ');
 }

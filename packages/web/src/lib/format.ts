@@ -84,7 +84,28 @@ export function episodeCode(
   });
 }
 
-/** The line under a title: the episode for an episode, the year otherwise. */
+/** What `yearsOf` reads: an item, or a search hint. */
+type Dated = {
+  Type?: string | null;
+  ProductionYear?: number | null;
+  Status?: string | null;
+  EndDate?: string | null;
+};
+
+/**
+ * The year a title came out, and for a series its run as its page shows it: "2009–2024" once it has ended, "2025–"
+ * while it continues, the one year when it began and ended in the same year or nothing more is known.
+ */
+export function yearsOf(item: Dated): string {
+  const start = item.ProductionYear;
+  if (!start) return '';
+  if (item.Type !== 'Series') return String(start);
+  if (item.Status === 'Continuing') return `${start}–`;
+  const end = item.EndDate ? new Date(item.EndDate).getUTCFullYear() : null;
+  return end && end > start ? `${start}–${end}` : String(start);
+}
+
+/** The line under a title: the episode for an episode, the year (a series' run) otherwise. */
 export function itemSubtitle(item: BaseItemDto): string {
   if (item.Type === 'Program') {
     const at = item.StartDate ? airTime(item.StartDate) : null;
@@ -94,7 +115,7 @@ export function itemSubtitle(item: BaseItemDto): string {
     const code = episodeCode(item.ParentIndexNumber, item.IndexNumber);
     return [code, item.Name].filter(Boolean).join(' · ');
   }
-  return item.ProductionYear ? String(item.ProductionYear) : '';
+  return yearsOf(item);
 }
 
 export function itemTitle(item: BaseItemDto): string {

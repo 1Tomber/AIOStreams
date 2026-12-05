@@ -25,6 +25,7 @@ import {
   progressOf,
   remainingMs,
   ticksToMs,
+  yearsOf,
 } from '@/lib/format';
 import { Artwork, ProgressBar } from './cards';
 import { CachedImage } from '@/components/cached-image';
@@ -709,7 +710,7 @@ function PreviewBody({
   const left = leftMs ? duration(leftMs) : '';
   const runtime = series ? '' : duration(ticksToMs(item.RunTimeTicks));
   const parts: [string, React.ReactNode][] = [
-    ['year', !episode && item.ProductionYear],
+    ['year', !episode && yearsOf(item)],
     ['aired', episode && airedLabel(item)],
     ['score', scoresOf(item).length ? <Scores item={item} max={3} /> : null],
     ['length', left ? t`${left} left` : runtime],
