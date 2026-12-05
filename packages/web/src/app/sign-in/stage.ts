@@ -12,6 +12,21 @@ export interface Scene {
   file?: string;
   /** The same scene without the wait at its start. */
   now?: string;
+  /** The same scene as the first on Quick Connect, timed to the QR code's reveal. */
+  qr?: string;
+  /** How long `file` waits before the scene starts. */
+  wait?: number;
+  /** How long `qr` waits before the scene starts. */
+  qrWait?: number;
+}
+
+/** The page the stage is on, which picks the first scene's picture. */
+export type StagePage = 'quick-connect' | 'user-picker';
+
+/** What one play of a scene shows, and for how long. */
+interface Take {
+  name: string | undefined;
+  ms: number;
 }
 
 export interface SceneList {
@@ -28,6 +43,30 @@ const DEFAULT_SECONDS = 25;
 const durationOf = ({ seconds }: Scene) =>
   (seconds && seconds >= 1 && seconds <= 600 ? seconds : DEFAULT_SECONDS) *
   1000;
+
+const usable = (name: string | undefined) =>
+  FILE.test(name ?? '') ? name : undefined;
+
+/** As every scene plays but the first: at once, for its seconds. */
+const later = (scene: Scene): Take => ({
+  name: usable(scene.now) ?? usable(scene.file),
+  ms: durationOf(scene),
+});
+
+/**
+ * The first scene after the page has loaded plays from the start, waiting for
+ * the page as it comes in: on Quick Connect its `qr` picture, on "Who's
+ * watching" its `file`, for the wait plus its seconds. Without both, as later.
+ */
+function first(scene: Scene, page: StagePage): Take {
+  const [name, wait] =
+    page === 'quick-connect'
+      ? [scene.qr, scene.qrWait]
+      : [scene.file, scene.wait];
+  if (!usable(name) || typeof wait !== 'number' || !(wait >= 0 && wait <= 60))
+    return later(scene);
+  return { name, ms: durationOf(scene) + wait * 1000 };
+}
 
 function shuffled<T>(list: T[]): T[] {
   const all = [...list];
@@ -64,7 +103,10 @@ export class Stage {
   private asked = 0;
   private over = false;
 
-  constructor(private readonly server: string) {
+  constructor(
+    private readonly server: string,
+    private readonly page: StagePage
+  ) {
     current = this;
   }
 
@@ -75,7 +117,8 @@ export class Stage {
       await new Promise((done) => setTimeout(done, 50));
     if (this.over || this.picked) return;
     this.queue = shuffled(this.list.get().scenes);
-    void this.play(this.queue[0]);
+    const opening = this.queue[0];
+    void this.play(opening, opening && first(opening, this.page));
   }
 
   stop(): void {
@@ -141,13 +184,16 @@ export class Stage {
     this.then(this.lasts - passed);
   }
 
-  private async play(scene: Scene | undefined): Promise<void> {
+  private async play(
+    scene: Scene | undefined,
+    take = scene && later(scene)
+  ): Promise<void> {
     clearTimeout(this.timer);
-    if (!scene) return;
+    if (!scene || !take) return;
     const put = ++this.put;
     this.playing.set(scene.slug);
     this.lasts = 0;
-    const image = await this.load(scene);
+    const image = await this.load(take.name);
     if (put !== this.put || this.over || current !== this) {
       if (image?.startsWith('blob:')) URL.revokeObjectURL(image);
       return;
@@ -159,7 +205,7 @@ export class Stage {
     this.drop();
     this.image = image;
     this.since = performance.now();
-    this.lasts = durationOf(scene);
+    this.lasts = take.ms;
     // One that repeats does so by itself, as every scene's picture loops.
     if (!this.picked || this.continuous.get()) this.then(this.lasts);
   }
@@ -188,8 +234,7 @@ export class Stage {
    * A copy of its own for every play: a picture shown again at the same address
    * would go on from where its clock has got to.
    */
-  private async load({ now, file }: Scene): Promise<string | null> {
-    const name = [now, file].find((one) => FILE.test(one ?? ''));
+  private async load(name: string | undefined): Promise<string | null> {
     if (!name) return null;
     const url = `${this.server}${FOLDER}/${name}`;
     try {
