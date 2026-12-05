@@ -319,6 +319,15 @@ export function statusFrom(meta: AnyMeta): 'Continuing' | 'Ended' | undefined {
   return undefined;
 }
 
+/**
+ * The last year of a finished run ("2009-2024") as that year's last day, for a meta that names no end date, such as
+ * a catalog or search preview, so its tile can show the run as its page does. AIOMetadata reads it the same way.
+ */
+export function endFromYears(releaseInfo: unknown): string | undefined {
+  const run = /^\s*(\d{4})\s*[-–]\s*(\d{4})\s*$/.exec(str(releaseInfo) ?? '');
+  return run ? `${run[2]}-12-31T00:00:00.000Z` : undefined;
+}
+
 /** Known sources only, each once, as the apps have nothing to name another by. */
 function scoresFrom(list: unknown): Score[] {
   const out: Score[] = [];
@@ -505,7 +514,8 @@ export function readEnrichment(input: MetaPreview | Meta): Enrichment {
     endDate:
       toIso(meta.endDate) ??
       toIso(meta.lastAirDate) ??
-      toIso(stability.endDate),
+      toIso(stability.endDate) ??
+      endFromYears(meta.releaseInfo),
     airDays: AIR_DAYS.filter((d) => meta.airDays?.includes(d)),
     airTime: str(meta.airTime),
     year:

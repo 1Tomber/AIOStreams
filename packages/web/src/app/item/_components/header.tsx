@@ -35,6 +35,7 @@ import {
   ticksToMs,
   seriesStatus,
   untilLabel,
+  yearsOf,
 } from '@/lib/format';
 import { Overview } from '@/components/media/overview';
 import { Scores, scoresOf } from '@/components/media/scores';
@@ -79,18 +80,8 @@ function Dot() {
 
 const MetaRow = React.memo(function MetaRow({ item }: { item: BaseItemDto }) {
   const parts: [string, React.ReactNode][] = [];
-  const start = item.ProductionYear;
-  const end = item.EndDate ? new Date(item.EndDate).getFullYear() : null;
-  if (item.Type === 'Series' && start) {
-    parts.push([
-      'year',
-      item.Status === 'Continuing'
-        ? `${start}–`
-        : end && end !== start
-          ? `${start}–${end}`
-          : start,
-    ]);
-  } else if (start) parts.push(['year', start]);
+  const years = yearsOf(item);
+  if (years) parts.push(['year', years]);
   if (item.OfficialRating) {
     parts.push([
       'age-rating',
@@ -301,7 +292,7 @@ export function Header({
           <Overview
             title={item.Name ?? ''}
             line={[
-              item.ProductionYear,
+              yearsOf(item),
               item.Genres?.slice(0, 3).map(genreName).join(', '),
             ]
               .filter(Boolean)
