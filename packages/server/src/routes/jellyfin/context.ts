@@ -606,6 +606,7 @@ async function buildContext(
       uuid,
       listVersions: wantsListVersions(req, client),
       markUnaired: finalUserData.jellyfin?.markUnaired ?? false,
+      criticRatings: finalUserData.jellyfin?.criticRatings ?? true,
     },
     engine: getEngine,
     ownerEngine: getOwnerEngine,

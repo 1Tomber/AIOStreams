@@ -48,6 +48,8 @@ export interface ItemBuildContext {
   /** Whether list rows advertise placeholder versions, see `listPlaceholderSources`. */
   listVersions: boolean;
   markUnaired: boolean;
+  /** False: no critic scores on items, IMDb's community rating alone. Absent means on. */
+  criticRatings?: boolean;
 }
 
 type AnyMeta = (MetaPreview | Meta) & Record<string, unknown>;
@@ -563,6 +565,22 @@ export function contentItemType(
  */
 const PLAYABLE_EXT = '.mkv';
 
+/**
+ * The enrichment as this configuration wants it: with `jellyfin.criticRatings` off, no critic rating and of the
+ * scores only IMDb's, which the community rating shows anyway.
+ */
+function withoutCriticScores(
+  ctx: ItemBuildContext,
+  enrichment: Enrichment
+): Enrichment {
+  if (ctx.criticRatings !== false) return enrichment;
+  return {
+    ...enrichment,
+    criticRating: undefined,
+    ratings: enrichment.ratings.filter((s) => s.source === 'imdb'),
+  };
+}
+
 /** Movie, Series or BoxSet root from a catalog entry or a full meta. */
 export function buildContentItem(
   ctx: ItemBuildContext,
@@ -577,7 +595,7 @@ export function buildContentItem(
     leaf
   );
   const id = encodeItemId(descriptor);
-  const enrichment = readEnrichment(input);
+  const enrichment = withoutCriticScores(ctx, readEnrichment(input));
   const jellyfinType = contentItemType(
     meta.type,
     descriptor.k === 'boxset',

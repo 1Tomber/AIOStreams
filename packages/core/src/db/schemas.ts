@@ -243,6 +243,8 @@ const JellyfinSettings = z.object({
   markUnaired: z.boolean().optional(),
   /** Seconds a play waits for its version's tracks; absent uses the instance's. */
   playWait: z.number().int().min(0).max(30).optional(),
+  /** Send critic scores (Rotten Tomatoes, Metacritic, Letterboxd ...) that the metadata addon gives. Default on; off keeps IMDb's alone. */
+  criticRatings: z.boolean().optional(),
   apiKeys: z
     .array(JellyfinApiKeySchema)
     .max(
