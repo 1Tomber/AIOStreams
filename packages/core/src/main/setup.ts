@@ -467,7 +467,7 @@ export function buildResources(ctx: AIOStreamsContext): void {
           ];
         } else {
           if (resource.name !== 'catalog' && !resource.idPrefixes?.length) {
-            logger.warn(
+            logger.debug(
               { addon: getAddonName(addon), resource: resource.name },
               'addon provides no idPrefixes, clearing from merged resource'
             );
@@ -476,7 +476,7 @@ export function buildResources(ctx: AIOStreamsContext): void {
         }
       } else {
         if (!resource.idPrefixes?.length && resource.name !== 'catalog') {
-          logger.warn(
+          logger.debug(
             { addon: getAddonName(addon), resource: resource.name },
             'addon provides no idPrefixes'
           );
