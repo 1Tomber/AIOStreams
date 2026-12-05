@@ -1749,6 +1749,8 @@ router.get(
         Type: i.Type,
         MediaType: i.MediaType ?? 'Video',
         ProductionYear: i.ProductionYear,
+        Status: i.Status,
+        EndDate: i.Type === 'Series' ? i.EndDate : undefined,
         PrimaryImageTag: (i.ImageTags as Record<string, string>)?.Primary,
         BackdropImageTag: (i.BackdropImageTags as string[])?.[0],
         BackdropImageItemId: i.Id,

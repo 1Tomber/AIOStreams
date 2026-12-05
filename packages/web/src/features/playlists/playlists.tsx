@@ -49,6 +49,7 @@ import {
   itemTitle,
   progressOf,
   ticksToMs,
+  yearsOf,
 } from '@/lib/format';
 import {
   focusDialog,
@@ -418,7 +419,7 @@ function EntryThumb({ item }: { item: BaseItemDto }) {
 /** A movie's year and length, or an episode's code and name. */
 function entryLine(item: BaseItemDto): string {
   if (item.Type === 'Episode') return itemSubtitle(item);
-  return [item.ProductionYear, duration(ticksToMs(item.RunTimeTicks))]
+  return [yearsOf(item), duration(ticksToMs(item.RunTimeTicks))]
     .filter(Boolean)
     .join(' · ');
 }
