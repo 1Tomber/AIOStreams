@@ -222,7 +222,17 @@ export class AIOStreamsPreset extends Preset {
     userData: UserData,
     options: Record<string, any>
   ): Promise<Addon[]> {
-    if (!options.manifestUrl.endsWith('/manifest.json')) {
+    // The path, not the whole link: a config variant rides along as
+    // `?v=<id>`, which the wrapper keeps on every resource URL.
+    let pathname: string;
+    try {
+      pathname = new URL(
+        String(options.manifestUrl).replace('stremio://', 'https://')
+      ).pathname;
+    } catch {
+      pathname = '';
+    }
+    if (!pathname.endsWith('/manifest.json')) {
       throw new Error(
         `${options.name} has an invalid Manifest URL. It must be a valid link to a manifest.json`
       );
