@@ -119,6 +119,7 @@ export class StremThruService
     };
     const timeouts = {
       add: 30000,
+      check: 20000,
       global: 10000,
     };
     this.stremthru = new StremThru({
@@ -133,6 +134,7 @@ export class StremThruService
         global: timeouts.global,
         addMagnet: timeouts.add,
         addNewz: timeouts.add,
+        checkMagnet: timeouts.check,
       },
     });
   }
