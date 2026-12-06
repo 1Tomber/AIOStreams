@@ -26,6 +26,10 @@ import {
   sourceIdentities,
   sourceRecordFrom,
   generateBingeGroup,
+  pinFirst,
+  pinnedVersion,
+  versionKeysOf,
+  watchIdentityFor,
   writeMoreSources,
   writePlaybackMemo,
   type ContentDescriptor,
@@ -254,6 +258,47 @@ function keepEnrichedSubtitles(
   }
 }
 
+/**
+ * c38: the version this profile last watched of the series first (the pack,
+ * else its release), as watch-state/versions.ts remembers it. A copy: the
+ * pipeline's list is cached and shared.
+ */
+async function pinnedFirst(
+  ctx: JellyfinRequestContext,
+  d: ContentDescriptor,
+  streams: ParsedStream[]
+): Promise<ParsedStream[]> {
+  if (d.k !== 'episode' || streams.length < 2) return streams;
+  try {
+    const { seriesKey } = await watchIdentityFor({
+      kind: 'episode',
+      type: d.t,
+      baseId: d.i,
+      season: d.s,
+      episode: d.e,
+      videoId: d.v,
+    });
+    const pin = await pinnedVersion(ctx.watch, seriesKey);
+    if (!pin) return streams;
+    return pinFirst(
+      streams,
+      (s, i) =>
+        versionKeysOf({
+          bingeGroup: generateBingeGroup(s, i, ctx.userData),
+          resolution: s.parsedFile?.resolution,
+          quality: s.parsedFile?.quality,
+          releaseGroup: s.parsedFile?.releaseGroup,
+        }),
+      pin
+    );
+  } catch (error) {
+    logger.debug(
+      `pinned version lookup failed: ${(error as Error)?.message ?? error}`
+    );
+    return streams;
+  }
+}
+
 async function resolveUncached(
   ctx: JellyfinRequestContext,
   d: ContentDescriptor,
@@ -282,9 +327,13 @@ async function resolveUncached(
   const streamsRes = ownPlayable.length
     ? undefined
     : await engine.getStreams(target.videoId, target.type);
-  const all = (
-    ownPlayable.length ? inline : (streamsRes?.data?.streams ?? [])
-  ) as ParsedStream[];
+  const all = await pinnedFirst(
+    ctx,
+    d,
+    (ownPlayable.length
+      ? inline
+      : (streamsRes?.data?.streams ?? [])) as ParsedStream[]
+  );
   const playable = all.filter((s) => isPlayable(s, FULL_SUPPORT));
   const addonSubtitles: SubtitleTrack[] = [];
 

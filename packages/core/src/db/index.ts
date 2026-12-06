@@ -123,6 +123,7 @@ export {
   type WatchHistoryCursor,
   type WatchHistoryCounts,
 } from './repositories/watch-state.js';
+export { WatchVersionRepository } from './repositories/watch-versions.js';
 export {
   WatchAirTimeRepository,
   type WatchAirTime,

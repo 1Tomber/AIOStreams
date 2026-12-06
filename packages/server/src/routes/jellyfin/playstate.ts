@@ -1,6 +1,10 @@
 import { Router, type Request } from 'express';
 import {
   channelOf,
+  createLogger,
+  versionKeysOf,
+  versionProgressed,
+  versionStarted,
   checkInWatchSession,
   closeWatchSession,
   encodeItemId,
@@ -46,6 +50,7 @@ import {
 import { pickSource } from './playback.js';
 
 const router: Router = Router({ mergeParams: true });
+const logger = createLogger('jellyfin');
 
 function ticksToMs(v: unknown): number | undefined {
   if (v == null || v === '') return undefined;
@@ -105,6 +110,21 @@ function snapshotOf(item: JellyfinItem | null): WatchSnapshot | undefined {
         : undefined,
     ...(tags.Primary ? {} : {}),
   };
+}
+
+/** c38: the version memory never gets in the way of a playback report. */
+async function noteVersion(
+  ctx: JellyfinRequestContext,
+  session: SessionContext,
+  fn: () => Promise<unknown>
+): Promise<void> {
+  try {
+    await fn();
+  } catch (error) {
+    logger.debug(
+      `version memory for ${session.sessionKey} failed: ${(error as Error)?.message ?? error}`
+    );
+  }
 }
 
 /** A channel has no position worth keeping, so live playback writes no history. */
@@ -246,6 +266,12 @@ async function record(
       tracks,
       opts.durationMs
     );
+    await noteVersion(ctx, session, () =>
+      versionProgressed(ctx.watch, session.sessionKey, {
+        itemKey: identity.itemKey,
+        positionMs,
+      })
+    );
     return;
   }
   const provider = getWatchStateProvider();
@@ -275,6 +301,22 @@ async function record(
   const row = await provider.record(ctx.watch, event);
 
   if (type === 'start') {
+    if (d.k === 'episode' && identity.seriesKey) {
+      const seriesKey = identity.seriesKey;
+      await noteVersion(ctx, session, async () => {
+        const memo = await resolveByItem(ctx.uuid, ctx.scope(), itemId);
+        const msid = opts.mediaSourceId;
+        const source =
+          memo && pickSource(memo, msid === itemId ? undefined : msid);
+        const x = source?.extension;
+        versionStarted(ctx.watch, session.sessionKey, {
+          seriesKey,
+          itemKey: identity.itemKey,
+          keys: x ? versionKeysOf(x) : {},
+          fromMs: positionMs,
+        });
+      });
+    }
     const opened = await openWatchSession(session, ref, {
       positionMs,
       durationMs,
@@ -298,6 +340,16 @@ async function record(
   }
 
   const closed = await closeWatchSession(session);
+  await noteVersion(ctx, session, () =>
+    versionProgressed(ctx.watch, session.sessionKey, {
+      itemKey: identity.itemKey,
+      positionMs,
+      played:
+        !!row?.played ||
+        playedThrough(positionMs ?? 0, durationMs || row?.durationMs),
+      ended: true,
+    })
+  );
   await reportPlayback(ctx, 'stop', ref, {
     row,
     item,
