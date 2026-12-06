@@ -9,6 +9,7 @@ const { initDb, closeDb, getDb } = await import('../db/index.js');
 const {
   PIN_AFTER_MS,
   pinFirst,
+  pinVersion,
   pinnedVersion,
   resetPendingVersions,
   versionKeysOf,
@@ -58,6 +59,19 @@ describe('c38 version memory: order', () => {
     };
     const out = pinFirst([packB, nextSeasonOfA], keysOf, versionKeysOf(packA));
     assert.equal(out[0], nextSeasonOfA);
+  });
+
+  it('marks only the very version played last, also when it is already first or alone', () => {
+    const pin = versionKeysOf(packA);
+    assert.equal(pinVersion([packA, packB], keysOf, pin).last, packA);
+    assert.equal(pinVersion([packA], keysOf, pin).last, packA);
+    const sameRelease = {
+      ...packA,
+      bingeGroup: 'net.c38.aio|cccc|2160p|WEB-DL|GRPA',
+    };
+    const r = pinVersion([packB, sameRelease], keysOf, pin);
+    assert.equal(r.items[0], sameRelease, 'the release fallback goes first');
+    assert.equal(r.last, undefined, 'but without the badge');
   });
 
   it('leaves the order alone without a pin or a match', () => {

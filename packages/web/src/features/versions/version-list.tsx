@@ -8,6 +8,7 @@ import {
   BiDotsVerticalRounded,
   BiDownload,
   BiErrorCircle,
+  BiHistory,
   BiInfoCircle,
   BiLink,
   BiLinkExternal,
@@ -563,6 +564,15 @@ export function Versions({
                       !compact && 'sm:hidden'
                     )}
                   />
+                  {source.aiostreams?.lastPlayed && (
+                    <span
+                      data-ui="version-last-played"
+                      className="mb-1 me-1 inline-flex items-center gap-1 rounded-full bg-brand-500 px-2 py-0.5 text-xs font-semibold text-white"
+                    >
+                      <BiHistory aria-hidden className="size-3.5" />
+                      <Trans>Last played</Trans>
+                    </span>
+                  )}
                   {source.Id === request.playing && (
                     <span
                       data-ui="version-playing"

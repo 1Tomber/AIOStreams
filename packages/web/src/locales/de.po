@@ -3662,6 +3662,10 @@ msgstr "Player"
 msgid "Player link"
 msgstr "Player-Link"
 
+#: src/features/versions/version-list.tsx
+msgid "Last played"
+msgstr "Zuletzt gespielt"
+
 #: src/app/settings/player.tsx
 msgid "Player window"
 msgstr "Player-Fenster"

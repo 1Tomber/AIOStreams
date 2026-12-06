@@ -177,7 +177,10 @@ const names = (list: (string | undefined)[] | undefined) => {
 export function extensionFor(
   stream: ParsedStream,
   formatted: { name: string; description: string },
-  extra: Pick<AiostreamsSourceExtension, 'bingeGroup' | 'index'> = {}
+  extra: Pick<
+    AiostreamsSourceExtension,
+    'bingeGroup' | 'index' | 'lastPlayed'
+  > = {}
 ): AiostreamsSourceExtension {
   return {
     name: formatted.name,
@@ -372,7 +375,10 @@ export function sourceRecordFrom(
   formatted: { name: string; description: string },
   label: string,
   addonSubtitles: SubtitleTrack[],
-  extra: Pick<AiostreamsSourceExtension, 'bingeGroup' | 'index'> = {}
+  extra: Pick<
+    AiostreamsSourceExtension,
+    'bingeGroup' | 'index' | 'lastPlayed'
+  > = {}
 ): MediaSourceRecord {
   return {
     msid: mediaSourceId(uuid, identity),

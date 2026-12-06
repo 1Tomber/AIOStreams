@@ -89,6 +89,8 @@ export interface AiostreamsSourceExtension {
   id?: string;
   /** Its place in the stream list, as notices are sent last. */
   index?: number;
+  /** c38: the version this profile played last of the series. */
+  lastPlayed?: boolean;
 }
 
 export interface MediaSourceRecord {

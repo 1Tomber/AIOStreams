@@ -26,7 +26,8 @@ import {
   sourceIdentities,
   sourceRecordFrom,
   generateBingeGroup,
-  pinFirst,
+  LAST_PLAYED_BADGE,
+  pinVersion,
   pinnedVersion,
   versionKeysOf,
   watchIdentityFor,
@@ -267,8 +268,8 @@ async function pinnedFirst(
   ctx: JellyfinRequestContext,
   d: ContentDescriptor,
   streams: ParsedStream[]
-): Promise<ParsedStream[]> {
-  if (d.k !== 'episode' || streams.length < 2) return streams;
+): Promise<{ items: ParsedStream[]; last?: ParsedStream }> {
+  if (d.k !== 'episode' || !streams.length) return { items: streams };
   try {
     const { seriesKey } = await watchIdentityFor({
       kind: 'episode',
@@ -279,8 +280,8 @@ async function pinnedFirst(
       videoId: d.v,
     });
     const pin = await pinnedVersion(ctx.watch, seriesKey);
-    if (!pin) return streams;
-    return pinFirst(
+    if (!pin) return { items: streams };
+    return pinVersion(
       streams,
       (s, i) =>
         versionKeysOf({
@@ -295,8 +296,18 @@ async function pinnedFirst(
     logger.debug(
       `pinned version lookup failed: ${(error as Error)?.message ?? error}`
     );
-    return streams;
+    return { items: streams };
   }
+}
+
+/** c38: the version played last carries the badge in front of its name. */
+function badged(
+  formatted: { name: string; description: string },
+  last: boolean
+): { name: string; description: string } {
+  return last
+    ? { ...formatted, name: `${LAST_PLAYED_BADGE} · ${formatted.name}` }
+    : formatted;
 }
 
 async function resolveUncached(
@@ -327,7 +338,7 @@ async function resolveUncached(
   const streamsRes = ownPlayable.length
     ? undefined
     : await engine.getStreams(target.videoId, target.type);
-  const all = await pinnedFirst(
+  const { items: all, last: lastPlayed } = await pinnedFirst(
     ctx,
     d,
     (ownPlayable.length
@@ -381,17 +392,20 @@ async function resolveUncached(
   for (const [index, raw] of listed.entries()) {
     const stream = asLive(raw);
     const formatted = await format(stream);
+    const last = raw === lastPlayed;
     (index < top.length ? sources : moreSources).push(
       sourceRecordFrom(
         ctx.uuid,
         identities[index],
         stream,
         formatted,
-        labelFrom(formatted, stream),
+        // Other clients show the label; the c38 app draws its own badge.
+        labelFrom(badged(formatted, last), stream),
         addonSubtitles,
         {
           bingeGroup: generateBingeGroup(stream, index, ctx.userData),
           index: placeOf.get(raw),
+          lastPlayed: last || undefined,
         }
       )
     );

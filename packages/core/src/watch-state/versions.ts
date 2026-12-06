@@ -62,14 +62,37 @@ export function pinFirst<T>(
   keysOf: (item: T, index: number) => VersionKeys,
   pin: VersionKeys | null | undefined
 ): T[] {
-  if (!pin || (!pin.exact && !pin.release) || items.length < 2)
-    return [...items];
+  return pinVersion(items, keysOf, pin).items;
+}
+
+/** The badge in front of the version's name (Tom: "in front of everything"). */
+export const LAST_PLAYED_BADGE = '▶ Zuletzt gespielt';
+
+/**
+ * As pinFirst, and `last`: the very version played last (an exact match),
+ * which gets the badge. A release fallback goes first without it.
+ */
+export function pinVersion<T>(
+  items: readonly T[],
+  keysOf: (item: T, index: number) => VersionKeys,
+  pin: VersionKeys | null | undefined
+): { items: T[]; last?: T } {
+  if (!pin || (!pin.exact && !pin.release) || !items.length)
+    return { items: [...items] };
   const keys = items.map((item, i) => keysOf(item, i));
-  let at = pin.exact ? keys.findIndex((k) => k.exact === pin.exact) : -1;
-  if (at < 0 && pin.release)
-    at = keys.findIndex((k) => k.release === pin.release);
-  if (at <= 0) return [...items];
-  return [items[at], ...items.slice(0, at), ...items.slice(at + 1)];
+  const exact = pin.exact ? keys.findIndex((k) => k.exact === pin.exact) : -1;
+  const at =
+    exact >= 0
+      ? exact
+      : pin.release
+        ? keys.findIndex((k) => k.release === pin.release)
+        : -1;
+  const last = exact >= 0 ? items[exact] : undefined;
+  if (at <= 0) return { items: [...items], last };
+  return {
+    items: [items[at], ...items.slice(0, at), ...items.slice(at + 1)],
+    last,
+  };
 }
 
 interface Pending {
