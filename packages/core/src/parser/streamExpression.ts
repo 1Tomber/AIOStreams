@@ -10,6 +10,7 @@ import { formatZodError } from '../utils/config.js';
 import { ZodError } from 'zod';
 import { PASSTHROUGH_STAGES, SERVICES } from '../utils/constants.js';
 import { parseBitrate } from './utils.js';
+import { isMultiSeason } from './merge.js';
 import { createLogger } from '../logging/logger.js';
 import { ExpressionContext } from '../streams/context.js';
 import { formRegexFromKeywordsSync } from '../utils/regex.js';
@@ -1268,6 +1269,22 @@ export abstract class StreamExpressionEngine {
         (stream) =>
           stream.parsedFile?.episodes &&
           stream.parsedFile.episodes.length >= minEpisodes
+      );
+    };
+
+    /* c38: packs that hold more than one season: two or more seasons in the
+     * file's or its folder's name, or a "Complete Series" without numbers. */
+    this.parser.functions.multiSeason = function (
+      streams: ParsedStream[],
+      minSeasons: number = 2
+    ) {
+      if (!Array.isArray(streams) || streams.some((stream) => !stream.type)) {
+        throw new Error('Your streams input must be an array of streams');
+      } else if (typeof minSeasons !== 'number' || minSeasons < 2) {
+        throw new Error('minSeasons must be a number of at least 2');
+      }
+      return streams.filter((stream) =>
+        isMultiSeason(stream.parsedFile, minSeasons)
       );
     };
 

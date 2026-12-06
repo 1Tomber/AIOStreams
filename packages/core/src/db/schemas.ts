@@ -1466,6 +1466,8 @@ export const ParsedFileSchema = z.object({
   container: z.string().optional(),
   extension: z.string().optional(),
   seasonPack: z.boolean().optional(),
+  /** c38: a complete-series pack that names no seasons ("Complete Series"). */
+  completeSeries: z.boolean().optional(),
   hasChapters: z.boolean().optional(),
 });
 

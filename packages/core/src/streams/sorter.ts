@@ -1,6 +1,7 @@
 import { ParsedStream, SortCriterion, UserData } from '../db/schemas.js';
 import { createLogger, constants } from '../utils/index.js';
 import { StreamContext } from './index.js';
+import { isMultiSeason } from '../parser/merge.js';
 
 const logger = createLogger('sorter');
 
@@ -360,6 +361,11 @@ class StreamSorter {
             return multiplier * 1;
           }
           return multiplier * 0;
+        }
+        case 'packSize': {
+          // c38: multi-season pack (2) > season pack (1) > single episode (0)
+          if (isMultiSeason(stream.parsedFile)) return multiplier * 2;
+          return multiplier * (stream.parsedFile?.seasonPack ? 1 : 0);
         }
         case 'releaseGroup': {
           if (!userData.preferredReleaseGroups?.length) {

@@ -1417,6 +1417,7 @@ const SORT_CRITERIA = [
   'seadex',
   'bitrate',
   'releaseGroup',
+  'packSize',
 ] as const;
 
 export const MIN_SIZE = 0;
@@ -1626,6 +1627,15 @@ export const SORT_CRITERIA_DETAILS: Record<
     description: 'Sort by the bitrate of the stream',
     ascendingDescription: 'Streams with lower bitrate are preferred',
     descendingDescription: 'Streams with higher bitrate are preferred',
+  },
+  packSize: {
+    name: 'Pack Size',
+    defaultDirection: 'desc',
+    description:
+      'Whether the stream comes from a pack: several seasons, one season, or a single episode',
+    ascendingDescription: 'Single episodes are preferred over packs',
+    descendingDescription:
+      'Multi-season packs are preferred, then season packs, then single episodes',
   },
   regexScore: {
     name: 'Ranked Regex Score',

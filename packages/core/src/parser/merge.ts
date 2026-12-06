@@ -147,6 +147,24 @@ export function mergeParsedFiles(
     subbed: fileParsed?.subbed || folderParsed?.subbed || false,
     dubbed: fileParsed?.dubbed || folderParsed?.dubbed || false,
     seasonPack,
+    completeSeries:
+      fileParsed?.completeSeries || folderParsed?.completeSeries || undefined,
     ...overrides,
   };
+}
+
+/**
+ * c38: a pack that holds more than one season: `minSeasons` or more seasons in
+ * the file's or its folder's name, or a "Complete Series" without numbers.
+ */
+export function isMultiSeason(
+  f: ParsedFile | undefined,
+  minSeasons = 2
+): boolean {
+  if (!f) return false;
+  const seasons = Math.max(
+    f.seasons?.length ?? 0,
+    f.folderSeasons?.length ?? 0
+  );
+  return seasons >= minSeasons || !!f.completeSeries;
 }

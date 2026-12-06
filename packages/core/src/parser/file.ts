@@ -172,7 +172,17 @@ class FileParser {
       volumes: parsed.volumes,
       episodes: parsed.episodes,
       date: parsed.date,
-      seasonPack: !!(parsed.seasons?.length && !parsed.episodes?.length),
+      // c38: "Complete Series" without season numbers is a pack too.
+      seasonPack: !!(
+        (parsed.seasons?.length || parsed.complete) &&
+        !parsed.episodes?.length
+      ),
+      completeSeries:
+        !!(
+          parsed.complete &&
+          !parsed.seasons?.length &&
+          !parsed.episodes?.length
+        ) || undefined,
     };
   }
 }
