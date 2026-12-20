@@ -25,6 +25,45 @@ export function endSplash(): void {
   }, EXIT_MS);
 }
 
+const FILL_LIMIT_MS = 4000;
+const CHECK_MS = 100;
+
+function onScreen(element: Element): boolean {
+  const r = element.getBoundingClientRect();
+  return (
+    r.width > 0 &&
+    r.bottom > 0 &&
+    r.top < innerHeight &&
+    r.right > 0 &&
+    r.left < innerWidth
+  );
+}
+
+function loadingOnScreen(): boolean {
+  for (const skeleton of document.querySelectorAll('.UI-Skeleton__root'))
+    if (onScreen(skeleton)) return true;
+  for (const image of document.querySelectorAll('img'))
+    if (!image.complete && onScreen(image)) return true;
+  return false;
+}
+
+/** Ends the splash once `rendered` passes and nothing on screen is still loading. */
+function endWhenFilled(rendered: () => boolean): void {
+  const limit = performance.now() + FILL_LIMIT_MS;
+  setTimeout(endSplash, FILL_LIMIT_MS);
+  const check = () => {
+    if (performance.now() >= limit) return;
+    if (!rendered() || loadingOnScreen())
+      return void setTimeout(check, CHECK_MS);
+    // Loaded pictures can still be decoding.
+    const shown = [...document.querySelectorAll('img')].filter(onScreen);
+    void Promise.all(
+      shown.map((image) => image.decode().catch(() => undefined))
+    ).then(endSplash);
+  };
+  check();
+}
+
 /** The sign-in or profile screen's logo, which the start screen's wordmark falls onto. */
 const logoOf = () =>
   document.querySelector<HTMLElement>(
@@ -115,7 +154,10 @@ const FONTS_MS = 1500;
 
 const fontsReady = () =>
   Promise.race([
-    Promise.allSettled(FONTS.map((font) => document.fonts.load(font))),
+    // A page without document.fonts (the app's own renderer may lack it) just waits.
+    Promise.allSettled(
+      FONTS.map(async (font) => document.fonts.load(font))
+    ),
     new Promise((done) => setTimeout(done, FONTS_MS)),
   ]);
 
@@ -126,7 +168,7 @@ const entering = (logo: HTMLElement) =>
   getComputedStyle(logo.parentElement).transform !== 'none';
 
 /** c38: shuffles on until the page shows something, then reveals c38 and hands over. */
-async function reveal(): Promise<void> {
+async function reveal(rendered?: () => boolean): Promise<void> {
   // The sign-in page may still be loading what it needs; not forever.
   for (let i = 0; i < 80 && !document.querySelector('[data-page]'); i++)
     await frame();
@@ -140,15 +182,19 @@ async function reveal(): Promise<void> {
   for (let i = 0; logo && i < 20 && entering(logo); i++) await frame();
   const to = logo && frameOf(logo);
   if (logo && to) await fallOnto(splash, logo, to);
+  else if (rendered) endWhenFilled(rendered);
   else endSplash();
 }
 
 let revealing = false;
-export function SplashEnd(): null {
+/** `rendered` holds the splash until it passes and nothing on screen is still loading. */
+export function SplashEnd({ rendered }: { rendered?: () => boolean }): null {
   React.useEffect(() => {
     if (revealing) return;
     revealing = true;
-    void reveal();
+    // Whatever goes wrong, the start screen must not stay.
+    reveal(rendered).catch(endSplash);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return null;
 }
