@@ -50,6 +50,9 @@ android {
         buildConfigField("String", "UPDATE_FEED", "\"$feed\"")
         resValue("string", "app_name", "c38")
         buildConfigField("boolean", "INSPECTABLE", "$inspectable")
+        // c38: a TV keeps the WebView until the renderer is chosen in Settings; true restores upstream's move.
+        val rendererByDefault = providers.gradleProperty("c38.rendererByDefault").getOrElse("false").toBoolean()
+        buildConfigField("boolean", "RENDERER_BY_DEFAULT", "$rendererByDefault")
     }
 
     // One APK per processor: libmpv for all of them would quadruple the download.

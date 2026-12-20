@@ -11,8 +11,16 @@ import java.io.File
 /**
  * Whether our own renderer shows the page in place of the WebView.
  * Each keeps the page's storage in a place of its own, so a change takes it along.
+ *
+ * c38: `byDefault` false keeps the WebView until the renderer is chosen in Settings; with
+ * `withoutWebView` one that can't start still moves the page to the renderer.
  */
-class RendererChoice(private val context: Context, private val byDefault: Boolean, webViewUsable: () -> Boolean) {
+class RendererChoice(
+    private val context: Context,
+    private val byDefault: Boolean,
+    withoutWebView: Boolean,
+    webViewUsable: () -> Boolean,
+) {
     private val saved = context.getSharedPreferences("renderer", Context.MODE_PRIVATE)
     private val handedOver = File(context.filesDir, "page-storage.json")
     private var choosing = false
@@ -21,11 +29,14 @@ class RendererChoice(private val context: Context, private val byDefault: Boolea
 
     val chosen get() = saved.getBoolean(CHOSEN, false)
 
+    /** The page has run in the WebView with nothing chosen. */
     val moveDue get() = byDefault && !saved.contains(CHOSEN)
 
     init {
         // Nothing to hand over from a WebView that never ran or can't start.
         if (moveDue && (!File(context.dataDir, "app_webview").exists() || !webViewUsable())) save(true, null)
+        // c38: with the WebView as the default, only one that can't start moves the page.
+        if (withoutWebView && !saved.contains(CHOSEN) && !webViewUsable()) save(true, null)
     }
 
     fun choose(own: Boolean, page: Page, restart: () -> Unit) {
