@@ -298,6 +298,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun onMessage(type: String, message: JsonObject) {
+        // c38: a page being replaced can still post; what it asks would reach parts already released.
+        if (pageGone || isDestroyed) return
         // Loaded, so its storage can be read; it stays under the splash until it moves.
         if (renderer.moveDue) return chooseRenderer(true)
         if (player.handle(type, message) || downloads.handle(type, message) || updater.handle(type, message)) return

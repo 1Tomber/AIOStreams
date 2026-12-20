@@ -120,6 +120,8 @@ class Updater(
 
     /** False for a message that isn't about updates. */
     fun handle(type: String, message: JsonObject): Boolean {
+        // c38: released with its activity; a late message mustn't crash the app.
+        if (worker.isShutdown) return type == "update-check" || type == "update-apply"
         when (type) {
             "update-check" -> check(message["channel"]?.jsonPrimitive?.contentOrNull)
             "update-apply" -> beforeInstall { worker.execute { apply() } }
