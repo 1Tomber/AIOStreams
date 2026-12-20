@@ -11,7 +11,16 @@ import java.io.File
  * Whether our own renderer shows the page in place of the WebView, as it does on a TV able to run it
  * unless turned off. Each keeps the page's storage in a place of its own, so a change takes it along.
  */
-class RendererChoice(private val context: Context, tv: Boolean, webViewUsable: () -> Boolean) {
+/**
+ * c38: `ownByDefault` false keeps the WebView until the renderer is chosen in Settings; only a
+ * WebView that can't start still moves a TV to the renderer.
+ */
+class RendererChoice(
+    private val context: Context,
+    tv: Boolean,
+    private val ownByDefault: Boolean = true,
+    webViewUsable: () -> Boolean,
+) {
     private val saved = context.getSharedPreferences("renderer", Context.MODE_PRIVATE)
     private val handedOver = File(context.filesDir, "page-storage.json")
     private val main = Handler(Looper.getMainLooper())
@@ -21,11 +30,13 @@ class RendererChoice(private val context: Context, tv: Boolean, webViewUsable: (
     val chosen get() = offered && saved.getBoolean(CHOSEN, false)
 
     /** The page has run in the WebView with nothing chosen. */
-    val moveDue get() = offered && !saved.contains(CHOSEN)
+    val moveDue get() = ownByDefault && offered && !saved.contains(CHOSEN)
 
     init {
         // Nothing to hand over from a WebView that never ran or can't start.
         if (moveDue && (!File(context.dataDir, "app_webview").exists() || !webViewUsable())) choose(true, null)
+        // c38: with the WebView as the default, only one that can't start moves the page.
+        if (!ownByDefault && offered && !saved.contains(CHOSEN) && !webViewUsable()) choose(true, null)
     }
 
     /** Whether the last starts all ended within moments, as a crash in native code leaves no other trace. */

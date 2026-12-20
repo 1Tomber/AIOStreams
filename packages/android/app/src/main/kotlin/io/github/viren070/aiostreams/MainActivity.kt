@@ -86,7 +86,7 @@ class MainActivity : ComponentActivity() {
     private val youtube = YouTube { message -> runOnUiThread { page.send(message) } }
     private lateinit var controller: ListenableFuture<MediaController>
     private val screen = PlayerWindow(this)
-    private val renderer by lazy { RendererChoice(this, onTv()) { webViewUsable(this) } }
+    private val renderer by lazy { RendererChoice(this, onTv(), BuildConfig.RENDERER_BY_DEFAULT) { webViewUsable(this) } }
     private val levels by lazy { Levels(this) }
     private val watchNext by lazy { WatchNext(this) }
     private val trustedRoots by lazy { MpvEngine.trustedRoots(this).toByteArray() }
