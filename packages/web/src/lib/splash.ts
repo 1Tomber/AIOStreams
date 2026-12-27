@@ -148,6 +148,7 @@ async function fallOnto(
 }
 
 /** c38: what the sign-in's CSS sets its text in. One it doesn't name is ready at once. */
+// eslint-disable-next-line lingui/no-unlocalized-strings -- CSS fonts
 const FONTS = ['600 1em "IBM Plex Mono"', '1em "Atkinson Hyperlegible Next"'];
 /** A font that doesn't come must not hold up the start. */
 const FONTS_MS = 1500;

@@ -15,7 +15,6 @@ import { useLatest } from '@/hooks/use-latest';
 import { forgetSavedUser, forgetUser, savedUser, saveUser } from '@/lib/cache';
 import { watchServer } from './connection';
 import { isIdle, noteActive } from './idle';
-import { appBridge } from '@/lib/hosts/shell/bridge';
 import { startOver } from '@/lib/paths';
 import { startPath } from '@/lib/start-page';
 import type {
@@ -451,10 +450,9 @@ export function useSessionPhase(base: string, askAll?: () => void) {
       else if (!document.hidden && !lock() && !asking) noteActive(base);
     };
     here();
-    const unsubscribe = appBridge()?.subscribe((m) => {
-      if (m.type !== 'dreaming') return;
+    const unsubscribe = currentHost().screensaver?.((on) => {
       if (!isIdle(base) || dreaming) noteActive(base);
-      dreaming = m.value;
+      dreaming = on;
     });
     const onInput = (e: Event) => {
       if (dreaming || (!asking && !isIdle(base))) return;
