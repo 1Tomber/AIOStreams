@@ -24,7 +24,8 @@ export type {
 
 /** A media source with the parsed stream details this server adds. */
 export type SourceInfo = MediaSourceInfo & {
-  aiostreams?: AiostreamsSourceExtension;
+  /** c38: `lastPlayed` marks the version this profile played last of the series; the server sends it, core here has no such field. */
+  aiostreams?: AiostreamsSourceExtension & { lastPlayed?: boolean };
 };
 
 export interface CollectionPart {
