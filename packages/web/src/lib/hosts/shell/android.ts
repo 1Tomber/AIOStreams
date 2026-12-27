@@ -147,6 +147,10 @@ export const androidHost = appHost({
   fullscreen: appFullscreen,
   back: leaveOnSecondBack,
   exit: () => appBridge()?.send({ type: 'exit' }),
+  screensaver: (listener) =>
+    appBridge()?.subscribe((m) => {
+      if (m.type === 'dreaming') listener(m.value);
+    }) ?? (() => {}),
   levels: appLevels,
   subtitleFont: keepSubtitleFont,
 });
