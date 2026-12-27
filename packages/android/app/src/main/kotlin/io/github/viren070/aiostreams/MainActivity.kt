@@ -116,6 +116,10 @@ class MainActivity : ComponentActivity() {
     }
     private val voice = Voice(this) { page.send(it) }
     private lateinit var frameRates: FrameRateMatch
+
+    // Paused for being out of sight: the player waits for coming back before it starts its sound or picks tracks again.
+    @Volatile
+    private var away = false
     /** False when onCreate only showed the outdated WebView message. */
     private val started get() = ::page.isInitialized
     /** The page's renderer ended, leaving a web view that can't be used. */
@@ -171,7 +175,17 @@ class MainActivity : ComponentActivity() {
             resume = { player.change(Change(paused = false)) },
             hasFile = { player.hasFile },
         )
-        passthrough = Passthrough(this) { player.outputChanged() }
+        playback.outputSettling = frameRates::settling
+        playback.outputBroke = { frameRates.relinkStarted("the audio track broke") }
+        // Dropped is told on Passthrough's own thread; relinkStarted takes any.
+        passthrough = Passthrough(this, dropped = { frameRates.relinkStarted("the audio output lost formats") }) {
+            player.outputChanged()
+            playback.outputChanged()
+        }
+        frameRates.formatsBack = passthrough::back
+        frameRates.formatsSettled = passthrough::settle
+        playback.away = { away }
+        playback.outputFormats = { passthrough.supported(Passthrough.ALL) }
         player = PlayerChannel(
             playback.engine,
             send = { page.send(it) },
@@ -223,11 +237,16 @@ class MainActivity : ComponentActivity() {
         // A recreated activity has handled the link it was started with.
         if (savedInstanceState == null) receiveLink(intent)
         getSystemService(NotificationManager::class.java).cancel(UpdatedReceiver.NOTIFICATION)
+        // Straight to the player's own loading screen, never the start page first. Android brings the
+        // activity back with its saved state after closing the app for memory, so that state says nothing;
+        // each kill is put back once, and a link the app was opened with goes first.
+        val restoring = runCatching { Crashes.restoreAfterMemoryKill(this) }.getOrDefault(false) && links.isEmpty()
+        if (restoring) AppLog.i("app", "Android closed the app for memory with a file open; putting it back")
         if (own) {
             AppLog.i("page", "shown by the app's own renderer")
             renderer.starting()
         }
-        page.start(identity, renderer.takeStorage(), ::onMessage)
+        page.start(identity, renderer.takeStorage(), ::onMessage, if (restoring) RESTORE_ROUTE else "")
 
         // The page's own Back closes what is open, leaves the player and goes back, and
         // says `exit` on its first page.
@@ -510,12 +529,12 @@ class MainActivity : ComponentActivity() {
         val shown = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
         val what = when {
             session.playbackState == Player.STATE_IDLE -> if (shown) "browsing" else "nothing playing"
-            session.playWhenReady -> "playing"
-            else -> "paused"
+            session.playWhenReady -> Crashes.PLAYING
+            else -> Crashes.PAUSED
         }
         val where = when {
             isInPictureInPictureMode -> " in picture-in-picture"
-            !shown -> " in the background"
+            !shown -> Crashes.IN_BACKGROUND
             else -> ""
         }
         Crashes.doing(this, what + where)
@@ -682,11 +701,20 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        away = false
         if (pageGone) recreate()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        // Leaving, even for a moment, Android puts the display back in its own mode, and HDMI links again.
+        if (started && player.hasFile && frameRates.hdmiAudio()) frameRates.relinkStarted("the app left")
     }
 
     override fun onResume() {
         super.onResume()
+        // Coming back, Android puts the display in the app's mode again, and HDMI links again.
+        if (started && player.hasFile && frameRates.hdmiAudio()) frameRates.relinkStarted("the app came back")
         if (started) updater.onResume()
         // Not in onStart, which runs before the lifecycle reaches STARTED.
         noteDoing()
@@ -694,6 +722,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
+        // Left on purpose (Home, Recents), not covered by an overlay: paused at once, as Android takes its picture of the
+        // screen, which it shows again on coming back. The file stops on that frame, not half a second later as the app
+        // is out of sight.
+        if (started && player.hasFile && leavesPlayback() && !pip.entersOnLeave) player.change(Change(paused = true))
         if (started) pip.onUserLeaveHint()
     }
 
@@ -713,6 +745,7 @@ class MainActivity : ComponentActivity() {
         // Closing the window, rather than opening it full size, stops playback.
         if (!isInPictureInPictureMode && lifecycle.currentState == Lifecycle.State.CREATED) {
             player.change(Change(paused = true))
+            away = true
         }
         noteDoing()
     }
@@ -721,12 +754,19 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         if (!started) return
         if (renderer.chosen) renderer.worked()
-        val background = player.session.item?.background == true
-        if (!isChangingConfigurations && !isInPictureInPictureMode && !background) player.change(Change(paused = true))
+        if (leavesPlayback()) {
+            player.change(Change(paused = true))
+            away = true
+        }
         noteDoing()
     }
 
+    /** Leaving stops what plays: no change of configuration, no small window, nothing meant to play in the background. */
+    private fun leavesPlayback() =
+        !isChangingConfigurations && !isInPictureInPictureMode && player.session.item?.background != true
+
     override fun onDestroy() {
+        if (::frameRates.isInitialized) frameRates.release()
         if (!started) return super.onDestroy()
         updater.release()
         voice.release()
@@ -744,6 +784,8 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val TV_STUBS = "com.android.tv.frameworkpackagestubs"
+        /** The page puts back the file it noted, as it was. */
+        const val RESTORE_ROUTE = "#/restore"
         const val MAX_PAGE_TEXT = 4000
         const val MAX_FONT_BYTES = 20 shl 20
     }
