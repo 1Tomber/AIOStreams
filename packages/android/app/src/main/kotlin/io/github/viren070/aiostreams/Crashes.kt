@@ -113,7 +113,7 @@ object Crashes {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return true
         // Newest first, so the oldest end since then is that run's.
         val exit = exits(context).lastOrNull { it.processName == context.packageName && it.timestamp > at }
-        return exit == null || unexpected(exit)
+        return exit == null || unexpected(context, exit)
     }
 
     @RequiresApi(Build.VERSION_CODES.R)
