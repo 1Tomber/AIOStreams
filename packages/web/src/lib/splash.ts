@@ -117,34 +117,44 @@ async function fallOnto(
     easing: MOVE_EASE,
     fill: 'forwards',
   };
-  const shift = (x: number, y: number, after = '') => ({
-    transform: `translate(${x}px, ${y}px) ${after}`,
-  });
+  // c38: both ends are written out, as the app's own renderer jumps to a lone end keyframe.
+  const shift = (x: number, y: number, scale = 1) => [
+    { transform: 'translate(0px, 0px) scale(1)' },
+    { transform: `translate(${x}px, ${y}px) scale(${scale})` },
+  ];
   splash.style.pointerEvents = 'none';
   logo.style.opacity = '0';
-  splash
-    .querySelector('.wm-glow')
-    ?.animate({ opacity: 0 }, { duration: MOVE_MS, fill: 'forwards' });
+  const glow = splash.querySelector('.wm-glow');
+  glow?.animate([{ opacity: getComputedStyle(glow).opacity }, { opacity: 0 }], {
+    duration: MOVE_MS,
+    fill: 'forwards',
+  });
   const moves = [
     word.animate(
       shift(
         to.x + to.width / 2 - (from.x + from.width / 2),
         to.y + to.height / 2 - (from.y + from.height / 2),
-        `scale(${scale})`
+        scale
       ),
       timing
     ),
     frame.animate(
-      {
-        transform: `scale(${to.width / scale / from.width}, ${to.height / scale / from.height})`,
-      },
+      [
+        { transform: 'scale(1, 1)' },
+        {
+          transform: `scale(${to.width / scale / from.width}, ${to.height / scale / from.height})`,
+        },
+      ],
       timing
     ),
     ...[...word.querySelectorAll('.wm-ch')].map((letter, i) =>
       letter.animate(shift(ACROSS_EM[i] * em, DOWN_EM * em), timing)
     ),
     splash.animate(
-      { backgroundColor: 'transparent' },
+      [
+        { backgroundColor: getComputedStyle(splash).backgroundColor },
+        { backgroundColor: 'transparent' },
+      ],
       { duration: MOVE_MS, fill: 'forwards' }
     ),
   ];
