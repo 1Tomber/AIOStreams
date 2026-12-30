@@ -227,6 +227,10 @@
         /* /c38-script */
         // In vmin, which keeps its size through a TV's later 1280 px layout.
         var side = Math.min(innerWidth, innerHeight);
+        // c38: the app's own renderer has that layout from the start, where Android's logo is in the screen's own dp.
+        var own = window.aiostreamsApp && window.aiostreamsApp.renderer;
+        if (own && own.active && own.density)
+          side *= devicePixelRatio / own.density;
         if (side)
           document
             .getElementById('splash')
