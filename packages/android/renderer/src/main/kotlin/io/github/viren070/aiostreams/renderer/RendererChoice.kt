@@ -24,6 +24,12 @@ class RendererChoice(private val context: Context, private val byDefault: Boolea
     val moveDue get() = byDefault && !saved.contains(CHOSEN)
 
     init {
+        // c38: builds before 0.23.0-c38.2 kept TVs on the WebView, so a WebView chosen there is let go of once and the
+        // default applies. One chosen later stays, by hand or by giveUp.
+        if (byDefault && !saved.contains(ASKED_AGAIN)) saved.edit(commit = true) {
+            if (!chosen) remove(CHOSEN)
+            putBoolean(ASKED_AGAIN, true)
+        }
         // Nothing to hand over from a WebView that never ran or can't start.
         if (moveDue && (!File(context.dataDir, "app_webview").exists() || !webViewUsable())) save(true, null)
     }
@@ -79,6 +85,7 @@ class RendererChoice(private val context: Context, private val byDefault: Boolea
 
     private companion object {
         const val CHOSEN = "chosen"
+        const val ASKED_AGAIN = "c38-asked-again"
         const val STARTED = "started"
         const val FAILURES = "failures"
         const val MOST_FAILURES = 2
