@@ -18,7 +18,12 @@ import JellyfinWebApp from './app';
 import { persister } from './lib/cache/persister';
 import { followReachable } from './lib/jellyfin/connection';
 import { startI18n } from './lib/i18n';
+import { currentHost } from './lib/hosts';
 import { setupTv } from './lib/tv';
+
+// c38: for the look that its own renderer needs instead of the server's pictures.
+if (currentHost().renderer?.active)
+  document.documentElement.dataset.c38Drawn = '';
 
 onlineManager.setEventListener(followReachable);
 setupTv();

@@ -1,4 +1,9 @@
 import { createLive } from '@/lib/live-value';
+import { currentHost } from '@/lib/hosts';
+import { bundledScene } from '@/lib/c38-bundle';
+import { codeShown } from './code-reveal';
+import { DrawnStage } from './drawn-stage';
+import { readScene } from './scene-player';
 
 /** c38: a scene the stickmen play on the logo, as the server's scenes.json lists it. */
 export interface Scene {
@@ -34,6 +39,18 @@ export interface SceneList {
   scenes: Scene[];
   state: 'loading' | 'ready' | 'failed';
 }
+
+/**
+ * What the app's own renderer takes too long to draw on a TV (SHIELD: 46 to 120 ms a picture, where the others take
+ * 15 to 33); one of up-house-lift's pictures even hangs it. A new scene like these is found by its weight.
+ */
+const TOO_HEAVY = new Set([
+  'singin-in-the-rain',
+  'spider-man-kiss',
+  'up-house-lift',
+]);
+/** Shapes in a picture, on average: 104, 39 and 35 in those, up to 24 in the others. */
+const MOST_SHAPES = 30;
 
 /** What may go into the CSS below as it is. */
 const FILE = /^[\w.-]+(\?[\w.=&-]*)?$/;
@@ -102,28 +119,45 @@ export class Stage {
   private put = 0;
   private asked = 0;
   private over = false;
+  /** In the app's own renderer, which shows an SVG file as a still picture, the page draws the scenes itself. */
+  private readonly drawn: DrawnStage | null;
+
+  /** The page draws the code's reveal as well (code-reveal.tsx), which comes first. */
+  private readonly waits = () =>
+    this.page === 'quick-connect' && !codeShown.get();
 
   constructor(
     private readonly server: string,
     private readonly page: StagePage
   ) {
     current = this;
+    this.drawn = currentHost().renderer?.active
+      ? new DrawnStage(server, page, this.waits)
+      : null;
   }
 
   async start(): Promise<void> {
-    await this.reload();
+    if (this.drawn) codeShown.set(false);
+    await Promise.all([this.reload(), this.drawn?.open()]);
     // The server's CSS shows nothing until the start screen has gone.
-    while (document.getElementById('splash') && !this.over)
+    while (
+      (document.getElementById('splash') || (this.drawn && this.waits())) &&
+      !this.over
+    )
       await new Promise((done) => setTimeout(done, 50));
     if (this.over || this.picked) return;
     this.queue = shuffled(this.list.get().scenes);
     const opening = this.queue[0];
-    void this.play(opening, opening && first(opening, this.page));
+    void this.play(
+      opening,
+      opening && !this.drawn ? first(opening, this.page) : undefined
+    );
   }
 
   stop(): void {
     this.over = true;
     clearTimeout(this.timer);
+    this.drawn?.close();
     document.removeEventListener('visibilitychange', this.shown);
     if (current === this) {
       current = null;
@@ -147,8 +181,10 @@ export class Stage {
       if (!r.ok) throw new Error();
       const got = (await r.json()) as { scenes?: Scene[] };
       next = {
-        scenes: (got.scenes ?? []).filter((s) =>
-          /^[\w-]+$/.test(s?.slug ?? '')
+        scenes: (got.scenes ?? []).filter(
+          (s) =>
+            /^[\w-]+$/.test(s?.slug ?? '') &&
+            !(this.drawn && TOO_HEAVY.has(s.slug))
         ),
         state: 'ready',
       };
@@ -193,6 +229,7 @@ export class Stage {
     const put = ++this.put;
     this.playing.set(scene.slug);
     this.lasts = 0;
+    if (this.drawn) return this.draw(this.drawn, scene, take, put);
     const image = await this.load(take.name);
     if (put !== this.put || this.over || current !== this) {
       if (image?.startsWith('blob:')) URL.revokeObjectURL(image);
@@ -204,6 +241,30 @@ export class Stage {
     dataset.c38Scene = scene.slug;
     this.drop();
     this.image = image;
+    this.began(take);
+  }
+
+  private async draw(
+    stage: DrawnStage,
+    scene: Scene,
+    take: Take,
+    put: number
+  ): Promise<void> {
+    const text = await this.file(take.name)
+      .then((r) => (r?.ok ? r.text() : null))
+      .catch(() => null);
+    if (put !== this.put || this.over || current !== this) return;
+    const read = text === null ? null : readScene(text);
+    const readable = read && read.shapes() <= MOST_SHAPES ? read : null;
+    const { dataset } = document.documentElement;
+    // Some scenes' CSS puts the logo aside for one of their own.
+    if (readable) dataset.c38Scene = scene.slug;
+    else delete dataset.c38Scene;
+    stage.show(readable);
+    this.began(take);
+  }
+
+  private began(take: Take): void {
     this.since = performance.now();
     this.lasts = take.ms;
     // One that repeats does so by itself, as every scene's picture loops.
@@ -230,6 +291,14 @@ export class Stage {
     void this.play(after(list, this.playing.get()));
   }
 
+  /** The app's own copy where it is the server's. */
+  private async file(name: string | undefined): Promise<Response | null> {
+    if (!name) return null;
+    return (
+      (await bundledScene(name)) ?? fetch(`${this.server}${FOLDER}/${name}`)
+    );
+  }
+
   /**
    * A copy of its own for every play: a picture shown again at the same address
    * would go on from where its clock has got to.
@@ -238,8 +307,8 @@ export class Stage {
     if (!name) return null;
     const url = `${this.server}${FOLDER}/${name}`;
     try {
-      const r = await fetch(url);
-      if (!r.ok) return url;
+      const r = await this.file(name);
+      if (!r?.ok) return url;
       const svg = new Blob([await r.blob()], { type: 'image/svg+xml' });
       return URL.createObjectURL(svg);
     } catch {

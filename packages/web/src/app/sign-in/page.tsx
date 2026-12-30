@@ -29,6 +29,7 @@ import type {
   UserDto,
 } from '@/lib/jellyfin/types';
 
+import { QrScramble, RevealedDigits } from './code-reveal';
 import { Scenes } from './scene-menu';
 
 /** Must match the server's `PIN_REQUIRED`. */
@@ -125,7 +126,10 @@ export function Screen({
           animate={{ opacity: 1, scale: 1 }}
           transition={SPRING}
         >
-          <BrandLogo className="mx-auto max-h-16 max-w-[16rem] object-contain" />
+          <BrandLogo
+            signIn
+            className="mx-auto max-h-16 max-w-[16rem] object-contain"
+          />
         </motion.div>
         {children}
       </div>
@@ -435,6 +439,41 @@ const CodeQr = ({ code }: { code: string }) => {
     </svg>
   );
 };
+
+/** How long the server keeps a code. */
+const CODE_LASTS_MS = 10 * 60_000;
+
+/**
+ * c38: when the next code comes, in place of the server CSS's countdown, which
+ * the app's own renderer can't draw (c38/before.css turns that one off). By the
+ * clock, so it is right again after the app was behind another.
+ */
+function CodeCountdown({ since }: { since: number }) {
+  const [now, setNow] = React.useState(Date.now);
+  const left = Math.min(
+    CODE_LASTS_MS,
+    Math.max(0, since + CODE_LASTS_MS - now)
+  );
+  React.useEffect(() => {
+    const update = () => setNow(Date.now());
+    // Just past the end of the second that shows.
+    const timer = left > 0 && setTimeout(update, (left % 1000) + 10);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      if (timer) clearTimeout(timer);
+      document.removeEventListener('visibilitychange', update);
+    };
+  }, [left]);
+  const seconds = Math.ceil(left / 1000);
+  const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  return (
+    <span data-c38="countdown" className="tabular-nums">
+      {' · '}
+      <Trans>new code in {time}</Trans>
+    </span>
+  );
+}
+
 /** c38: an expired code is replaced by itself this long after a key or tap, so a forgotten TV stops asking. */
 const FETCH_CODES_MS = 60 * 60_000;
 /** One gone sooner than this is the server's trouble, which asking again and again would only add to. */
@@ -598,8 +637,10 @@ function QuickConnectPage({
 
   // c38: what the card shows. While the next code is fetched it all stays as
   // it was, and one that renews by itself doesn't say it has run out.
+  const drawn = currentHost().renderer?.active;
   const live = {
     code: request.data,
+    since: codeSince,
     expired: expired && !renews,
     forgotten: forgotten && !renews,
     offersNew: (expired && !renews) || request.isError || !!error,
@@ -714,6 +755,7 @@ function QuickConnectPage({
         {isC38(client) && view.code?.Code && (
           <div data-c38="code-qr">
             <CodeQr code={view.code.Code} />
+            {drawn && <QrScramble key={view.code.Code} />}
           </div>
         )}
         <div
@@ -730,19 +772,26 @@ function QuickConnectPage({
               data-ui="quick-connect-code"
               className="select-all font-mono text-4xl font-semibold tracking-[0.3em]"
             >
-              {view.code.Code}
+              {drawn && isC38(client) && view.code.Code ? (
+                <RevealedDigits key={view.code.Code} code={view.code.Code} />
+              ) : (
+                view.code.Code
+              )}
             </span>
           ) : (
             !request.isError && <LoadingSpinner />
           )}
         </div>
         {view.code && !error && (
-          <p className="text-sm text-[--muted]">
+          <p className="text-sm text-[--muted]" data-c38="waiting">
             {approved
               ? t`Approved. Signing in…`
               : view.expired
                 ? t`This code has expired.`
                 : t`Waiting for approval…`}
+            {isC38(client) && !offersNew && (
+              <CodeCountdown since={view.since} />
+            )}
           </p>
         )}
         <ErrorLine
