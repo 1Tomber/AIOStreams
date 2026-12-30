@@ -29,6 +29,8 @@ interface Shape {
   mayShow: boolean;
   /** The logo's own digits, which the server's CSS shows over the logo. */
   onLogo: boolean;
+  /** Digits one below the other, which roll through a window in the logo. */
+  isDrum: boolean;
 }
 
 /** A pose, kept as text: it only ever comes and goes as a whole. */
@@ -282,11 +284,28 @@ function write(part: Part, time: number, loop: number, shown: boolean): string {
   if (!isGroup && !tag.startsWith('fe') && (!shown || !dashed(tag, a)))
     return '';
   let inside = '';
-  for (const child of children) inside += write(child, time, loop, shown);
+  const drawn = part.isDrum ? onDrum(children, a.transform) : children;
+  for (const child of drawn) inside += write(child, time, loop, shown);
   if (isGroup && !inside) return '';
   let start = `<${tag}`;
   for (const name in a) start += ` ${name}="${a[name]}"`;
   return `${start}>${inside}</${tag}>`;
+}
+
+const DROP = /^translate\([-\d.]+[ ,]+([-\d.]+)\)/;
+const dropOf = (part: Part) =>
+  Number(DROP.exec((!isPose(part) && part.attributes.transform) || '')?.[1]);
+
+/** Where a rolling digit's foot is while any of it is in the logo's window, with some to spare. */
+const IN_WINDOW = [40, 160];
+
+/** The digits that show of those on a drum, dozens of which would be drawn for nothing. */
+function onDrum(digits: Part[], transform: string | undefined): Part[] {
+  const by = Number(DROP.exec(transform ?? '')?.[1] ?? 0);
+  return digits.filter((digit) => {
+    const foot = dropOf(digit) + by;
+    return !(foot < IN_WINDOW[0] || foot > IN_WINDOW[1]);
+  });
 }
 
 const saysItself = ({ attributes, animations }: Shape) =>
@@ -324,6 +343,7 @@ export function readScene(text: string): PlayableScene | null {
     children: [],
     mayShow: true,
     onLogo: false,
+    isDrum: false,
   };
   const open: Shape[] = [root];
   TAG.lastIndex = Math.max(0, text.indexOf('</style>'));
@@ -333,6 +353,8 @@ export function readScene(text: string): PlayableScene | null {
     const inner = open[open.length - 1];
     if (closes) {
       if (tag.startsWith('animate')) continue;
+      inner.isDrum =
+        !!open[1]?.onLogo && inner.children.filter(dropOf).length > 4;
       if (open.length > 1) open.pop();
       if (inner.mayShow || saysItself(inner))
         open[open.length - 1].mayShow = true;
@@ -369,6 +391,7 @@ export function readScene(text: string): PlayableScene | null {
       children: [],
       mayShow: false,
       onLogo: false,
+      isDrum: false,
     };
     if (attributes.id?.startsWith('c38logo-') && open[1]) open[1].onLogo = true;
     inner.children.push(shape);

@@ -11,11 +11,27 @@ const MOST_MISSED = 40;
 const WRAPPER = 'div:has(> [data-ui="brand-logo"])';
 
 /**
+ * The logo's hole in the stage goes round the way the outline does, so only `evenodd` makes it one, which the
+ * renderer leaves out: there the figures would show in the logo. The other way round it is a hole by either rule.
+ */
+const cutOut = (css: string): string =>
+  css.replace(/polygon\(\s*evenodd\s*,([^;]*)\)\s*;/g, (_, list: string) => {
+    const points = list.split(',').map((p) => p.trim().replace(/\s+/g, ' '));
+    // It starts and ends on the same point.
+    const last = points.length - 1;
+    const first = points.indexOf(points[last]);
+    const hole = points.slice(first, last).reverse();
+    return `polygon(evenodd, ${[...points.slice(0, first), points[last], ...hole].join(', ')});`;
+  });
+
+/**
  * The server's CSS for the stage, for elements in place of the logo wrapper's `::before` and `::after`, whose picture
  * the app's own renderer can't animate. Their place, mask and cut-out stay the server's.
  */
 export const forElements = (css: string): string =>
-  css
+  cutOut(css)
+    // To win over the server's own copy, whichever comes later.
+    .replaceAll('[data-c38-scene=', '[data-c38-drawn][data-c38-scene=')
     .replaceAll(`${WRAPPER}::before`, `${WRAPPER} > [data-c38="stage"]`)
     .replaceAll(`${WRAPPER}::after`, `${WRAPPER} > [data-c38="stage-digits"]`)
     .replace(/(^|[\s;{])background(-image)?:[^;}]*;/g, '$1')
