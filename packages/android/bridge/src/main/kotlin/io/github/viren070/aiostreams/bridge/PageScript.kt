@@ -29,7 +29,7 @@ fun pageScript(context: Context, identity: AppIdentity, storage: String?, render
               tv: ${identity.tv},
               voice: ${identity.voice},
               player: ${identity.player},
-              renderer: { active: $renderer, choice: true },
+              renderer: { active: $renderer, choice: true, density: ${context.resources.displayMetrics.density} },
               gamepadButtons: ${identity.gamepadButtons},
               hours24: ${identity.hours24},
               torrents: ${identity.torrents},
