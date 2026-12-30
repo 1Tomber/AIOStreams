@@ -7,7 +7,7 @@ import android.webkit.WebResourceResponse
 import java.io.IOException
 
 /**
- * c38: the fonts the server's CSS links, from the APK's `assets/c38-fonts`, so
+ * c38: the fonts the server's CSS links, from the APK's web bundle, so
  * text is there as soon as the page is. Only these files; one that can't be read
  * comes from the server.
  */
@@ -32,7 +32,7 @@ internal class WebFonts(private val assets: AssetManager) {
     private companion object {
         const val SERVER = "aio.c38.net"
         const val PATH = "/static/c38-fonts/"
-        const val FOLDER = "c38-fonts"
+        const val FOLDER = "web/static/c38-fonts"
 
         val FONTS = setOf(
             "AtkinsonHyperlegibleNext-Roman-latin.woff2",
