@@ -57,6 +57,7 @@ class PlaybackService : MediaSessionService() {
                 }
             })
             .build()
+        running = this
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
@@ -66,6 +67,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        if (running === this) running = null
         session?.release()
         session = null
         super.onDestroy()
@@ -74,8 +76,17 @@ class PlaybackService : MediaSessionService() {
     companion object {
         private const val TAG = "session"
 
-        /** Set by the activity before it connects. */
+        private var running: PlaybackService? = null
+
+        /**
+         * Set by the activity before it connects. c38: an activity started again, as when the page changes its
+         * renderer, finds the service still running, whose session would go on showing the last one's player.
+         */
         var player: Player? = null
+            set(value) {
+                field = value
+                if (value != null) running?.session?.player = value
+            }
 
         /** Set by the activity: while true, lost audio is HDMI's own as it links again. */
         var expectedDrop: () -> Boolean = { false }
