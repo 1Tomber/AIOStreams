@@ -87,10 +87,7 @@ class MainActivity : ComponentActivity() {
     private val ranges = RangeReads { message -> runOnUiThread { page.send(message) } }
     private lateinit var controller: ListenableFuture<MediaController>
     private val screen = PlayerWindow(this)
-    private val renderer by lazy {
-        val tv = onTv()
-        RendererChoice(this, byDefault = tv && BuildConfig.RENDERER_BY_DEFAULT, withoutWebView = tv) { webViewUsable(this) }
-    }
+    private val renderer by lazy { RendererChoice(this, byDefault = onTv()) { webViewUsable(this) } }
     private val levels by lazy { Levels(this) }
     private val watchNext by lazy { WatchNext(this) }
     private val trustedRoots by lazy { MpvEngine.trustedRoots(this).toByteArray() }
