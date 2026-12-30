@@ -71,6 +71,66 @@
   --c38-logo-inset: 30% 21.76%;
 }
 
+/* The app counts the code's ten minutes down itself (sign-in/page.tsx), so not the server's CSS as well. */
+[data-c38='waiting']::after {
+  content: none !important;
+}
+
+/* In the app's own renderer, which shows an SVG file as a still picture and none with HTML in it: the logo is a
+   picture made for it (brand-logo.tsx), and the scenes on it are elements that the page draws (sign-in/drawn-stage.ts),
+   placed by the server's CSS for the pseudo-elements they stand in for. */
+/* Three times, to win over the server's own !important. */
+html[data-c38-drawn][data-c38-drawn][data-c38-drawn] [data-ui='brand-logo'] {
+  content: normal !important;
+}
+
+html[data-c38-drawn]
+  [data-page='sign-in']
+  div:has(> [data-ui='brand-logo'])::before,
+html[data-c38-drawn]
+  [data-page='sign-in']
+  div:has(> [data-ui='brand-logo'])::after {
+  content: none !important;
+}
+
+/* The server's reveals are covers over the digits and over the QR code that animations take away, which this renderer
+   doesn't do: they would stay. The page draws both itself (sign-in/code-reveal.tsx). */
+html[data-c38-drawn]
+  [data-page='sign-in']
+  :is([data-ui='auth-card'], [data-ui='quick-connect-code'])::after {
+  content: none !important;
+}
+
+html[data-c38-drawn] [data-c38='code-qr'] {
+  position: relative;
+}
+
+[data-c38='qr-scramble'] {
+  position: absolute;
+  inset: 0;
+}
+
+[data-c38='stage'],
+[data-c38='stage-digits'] {
+  display: none;
+  overflow: hidden;
+}
+
+[data-c38='stage'] svg,
+[data-c38='stage-digits'] svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(1000 * var(--c38-u));
+  height: calc(150 * var(--c38-u));
+  max-width: none;
+}
+
+/* A scene draws the logo's digits off to its left, this far from where they belong. */
+[data-c38='stage-digits'] svg {
+  left: calc(440 * var(--c38-u));
+}
+
 /* The Quick Connect code's own QR code: the server's CSS hides its static one where this is. */
 [data-c38='code-qr'] {
   width: 9.5rem;

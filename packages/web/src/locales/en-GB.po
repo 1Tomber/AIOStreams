@@ -6669,6 +6669,10 @@ msgid "Waiting for {names}"
 msgstr "Waiting for {names}"
 
 #: src/app/sign-in/page.tsx
+msgid "new code in {time}"
+msgstr "new code in {time}"
+
+#: src/app/sign-in/page.tsx
 msgid "Waiting for approval…"
 msgstr "Waiting for approval…"
 

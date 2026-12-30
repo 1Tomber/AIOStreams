@@ -13,6 +13,12 @@ declare global {
   }
 }
 
+/** c38: the root says so too, as the app's own renderer takes no notice that `:has(#splash)` has ended until something else changes. */
+function remove(splash: HTMLElement): void {
+  splash.remove();
+  document.documentElement.dataset.c38Open = '';
+}
+
 export function endSplash(): void {
   const splash = document.getElementById('splash');
   if (!splash || splash.dataset.ending !== undefined) return;
@@ -20,7 +26,7 @@ export function endSplash(): void {
   const root = document.getElementById('root');
   if (root) root.dataset.arriving = '';
   setTimeout(() => {
-    splash.remove();
+    remove(splash);
     if (root) delete root.dataset.arriving;
   }, EXIT_MS);
 }
@@ -144,7 +150,7 @@ async function fallOnto(
   ];
   await Promise.allSettled(moves.map((move) => move.finished));
   logo.style.opacity = '';
-  splash.remove();
+  remove(splash);
 }
 
 /** c38: what the sign-in's CSS sets its text in. One it doesn't name is ready at once. */
@@ -156,9 +162,7 @@ const FONTS_MS = 1500;
 const fontsReady = () =>
   Promise.race([
     // A page without document.fonts (the app's own renderer may lack it) just waits.
-    Promise.allSettled(
-      FONTS.map(async (font) => document.fonts.load(font))
-    ),
+    Promise.allSettled(FONTS.map(async (font) => document.fonts.load(font))),
     new Promise((done) => setTimeout(done, FONTS_MS)),
   ]);
 
