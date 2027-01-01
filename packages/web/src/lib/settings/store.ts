@@ -87,7 +87,10 @@ function forget(was: Was<unknown>[]) {
 const SYNCED_KEYS = new Set<string>();
 const DEVICE_KEYS = new Set<string>();
 
-/** Everyone's document holds a device setting's default under this key. */
+/**
+ * A document holds a device setting's default under this key: everyone's, or a
+ * profile's own over it.
+ */
 const deviceDefaultKey = (key: string) => `d:${key}`;
 
 /** Stored over a default for everyone, to keep the built-in one. */
@@ -113,15 +116,12 @@ let session: {
 } | null = null;
 let generation = 0;
 
-function known(
-  prefs: Record<string, unknown> | null | undefined,
-  everyone = false
-): Synced {
+function known(prefs: Record<string, unknown> | null | undefined): Synced {
   const out: Synced = {};
-  const keys = everyone
-    ? [...SYNCED_KEYS, ...[...DEVICE_KEYS].map(deviceDefaultKey)]
-    : SYNCED_KEYS;
-  for (const key of keys) {
+  for (const key of [
+    ...SYNCED_KEYS,
+    ...[...DEVICE_KEYS].map(deviceDefaultKey),
+  ]) {
     const value = prefs?.[key];
     if (typeof value === 'string' && value) out[key] = value;
   }
@@ -217,7 +217,7 @@ export function syncPreferences(
     .then(([remote, everyone]) => {
       if (mine !== generation) return;
       if (everyoneId && everyone) {
-        everyoneDoc = known(everyone.CustomPrefs, true);
+        everyoneDoc = known(everyone.CustomPrefs);
         storage.set(cacheKey(everyoneId), everyoneDoc);
       }
       if (remote.CustomPrefs?.[SAVED_MARK]) {
@@ -251,7 +251,7 @@ export function useLayer(
     if (!userId) return;
     let gone = false;
     fetchPrefs(client, userId).then(
-      (remote) => !gone && setDoc(known(remote.CustomPrefs, everyone)),
+      (remote) => !gone && setDoc(known(remote.CustomPrefs)),
       () => !gone && setDoc({})
     );
     return () => {
@@ -445,8 +445,9 @@ export const syncedText = (key: string) =>
 type Valid<T> = readonly T[] | ((value: T) => boolean);
 
 /**
- * A setting kept on this device, over a default everyone's settings may set;
- * `fallback` is the built-in one, and a function's is read when needed.
+ * A setting kept on this device, over a default the profile's settings may
+ * set, or else everyone's; `fallback` is the built-in one, and a function's is
+ * read when needed.
  */
 export function device<T extends string | number | boolean>(
   key: string,
@@ -463,10 +464,10 @@ export function device<T extends string | number | boolean>(
       (typeof valid === 'function'
         ? valid(value as T)
         : valid.includes(value as T)));
-  const defaultIn = (doc: Synced): T | undefined => {
+  const defaultIn = (doc: Synced): T | typeof BUILT_IN | undefined => {
     const raw =
       setting.kind === 'local' ? undefined : doc[deviceDefaultKey(key)];
-    if (raw === undefined) return undefined;
+    if (raw === undefined || raw === BUILT_IN) return raw;
     try {
       const value: unknown = JSON.parse(raw);
       return ok(value) ? value : undefined;
@@ -474,13 +475,17 @@ export function device<T extends string | number | boolean>(
       return undefined;
     }
   };
+  const defaultOf = (layer: Layer): T => {
+    const found = defaultIn(layer.own()) ?? defaultIn(layer.inherited());
+    return found === undefined || found === BUILT_IN ? initial() : found;
+  };
   const setting: Setting<T> = {
     kind: 'device',
     read(layer = live) {
-      if (layer.everyone) return defaultIn(layer.own()) ?? initial();
+      if (layer.everyone) return defaultOf(layer);
       const stored = storage.get<unknown>(key);
       const value = stored === null ? readWas(was)?.value : stored;
-      return ok(value) ? value : (defaultIn(everyoneDoc) ?? initial());
+      return ok(value) ? value : defaultOf(layer);
     },
     write(value, layer = live) {
       if (layer.everyone) {
@@ -494,7 +499,7 @@ export function device<T extends string | number | boolean>(
       // Another profile's settings hold none of this device's.
       if (layer !== live) return;
       forget(was);
-      if (value === (defaultIn(everyoneDoc) ?? initial())) storage.remove(key);
+      if (value === defaultOf(live)) storage.remove(key);
       else storage.set(key, value);
       announce();
     },
