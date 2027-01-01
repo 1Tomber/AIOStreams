@@ -432,7 +432,8 @@ const passthroughFormat = record(PASSTHROUGH_FORMATS, (format) =>
 const discord = record(DISCORD_EVENTS, (event) =>
   device<boolean>(
     `aiostreams-web-app-discord-${event}`,
-    event === 'playing',
+    // c38: nothing goes on anyone's Discord profile until they choose it.
+    false,
     undefined,
     [
       event === 'playing'

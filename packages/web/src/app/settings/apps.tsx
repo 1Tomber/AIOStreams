@@ -191,11 +191,8 @@ export function AppSection() {
         />
       )}
       {host.updates && (
-        // c38 publishes the Android app in one channel.
-        <UpdatesCard
-          updates={host.updates}
-          channels={host.app?.system !== 'android'}
-        />
+        // c38 publishes its apps in one channel.
+        <UpdatesCard updates={host.updates} channels={false} />
       )}
       {host.discord && <DiscordCard discord={host.discord} />}
       <SettingsCard name="troubleshooting" title={t`Troubleshooting`}>

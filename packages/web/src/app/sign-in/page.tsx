@@ -695,7 +695,9 @@ function QuickConnectPage({
     } finally {
       opening.current = false;
     }
-    const url = `https://c38.net/code?c=${code}&kind=Android`;
+    // What the portal calls this kind of device.
+    const kind = currentHost().window ? 'Computer' : 'Android';
+    const url = `https://c38.net/code?c=${code}&kind=${kind}`;
     // A slow answer outlasts the tap, without which a window can't be opened; the app hands the address on either way.
     if (navigator.userActivation?.isActive ?? true)
       window.open(url, '_blank', 'noopener');

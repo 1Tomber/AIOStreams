@@ -130,8 +130,8 @@ export const desktopHost = appHost({
       get label() {
         return t`Desktop app`;
       },
-      // eslint-disable-next-line lingui/no-unlocalized-strings -- how the server lists sign-ins
-      clientName: 'AIOStreams Desktop',
+      // The c38 app, as c38.net's portal recognises it.
+      clientName: 'c38',
       version: bridge?.version,
       release: 'desktop',
       system: bridge?.platform ?? '',
