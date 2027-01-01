@@ -135,7 +135,8 @@ export function useServerInfoQuery(client: JellyfinClient) {
             ? null
             : data.aiostreams?.version?.tag || null,
         css: data.aiostreams?.css || null,
-        community: data.aiostreams?.community || null,
+        // c38: the app has no way to the community site, which the server names for its own use.
+        community: null,
         parties: data.aiostreams?.parties ?? null,
         reports: data.aiostreams?.reports ?? null,
       };
