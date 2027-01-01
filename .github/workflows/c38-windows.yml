@@ -1,0 +1,266 @@
+name: c38 Windows
+
+# The c38 app for Windows (packages/desktop/c38.md), x64 and arm64. Publishes nothing: the run's artifact
+# `c38-windows-release` is the folder that `c38-app-publish` in the c38 repo puts on app.c38.net.
+on:
+  push:
+    branches: ['c38/windows**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: c38-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  VPK_VERSION: 1.2.161
+  CARGO_ABOUT_VERSION: 0.9.3
+  FEED: https://app.c38.net/windows/
+
+jobs:
+  # The page every build ships, with the server's pictures, scenes and fonts, as the Android app has it.
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        run: |
+          version=$(tr -d '[:space:]' <packages/desktop/c38-version)
+          upstream=$(grep -m1 '^version = ' packages/desktop/Cargo.toml | cut -d'"' -f2)
+          [[ "$version" =~ ^"$upstream"-c38\.[1-9][0-9]*$ ]] ||
+            { echo "c38-version is $version, which is not $upstream-c38.<number>"; exit 1; }
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter "@aiostreams/web..."
+      - run: pnpm -F @aiostreams/web build:standalone
+        env:
+          LEAVE_OUT: webgpu-player,wasm
+      - run: node packages/web/c38/bundle-static.mjs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web
+          path: packages/web/dist-standalone
+          retention-days: 1
+      # What the smoke test plays.
+      - run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -v error -f lavfi -i testsrc2=s=1280x720:r=25 -f lavfi -i sine=440 -t 60 \
+            -c:v libx264 -pix_fmt yuv420p -c:a aac clip.mkv
+      - uses: actions/upload-artifact@v7
+        with:
+          name: clip
+          path: clip.mkv
+          retention-days: 1
+
+  licences:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - id: cache
+        uses: actions/cache@v6
+        with:
+          path: packages/desktop/licences
+          key: licences-c38-windows-${{ env.CARGO_ABOUT_VERSION }}-${{ hashFiles('packages/desktop/Cargo.lock', 'packages/desktop/about.toml', 'packages/desktop/about.hbs') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about@${{ env.CARGO_ABOUT_VERSION }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        working-directory: packages/desktop
+        run: |
+          mkdir -p licences
+          for target in x86_64-pc-windows-msvc aarch64-pc-windows-msvc; do
+            cargo about generate --config about.toml --target "$target" about.hbs -o "licences/$target.html"
+            cargo about generate --config about.toml --target "$target" --format json -o "licences/$target.json"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: licences
+          path: packages/desktop/licences
+          retention-days: 1
+
+  windows:
+    name: Windows ${{ matrix.arch }}
+    needs: [web, licences]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-latest
+            mpv: x86_64
+            target: x86_64-pc-windows-msvc
+          - arch: arm64
+            runner: windows-11-arm
+            mpv: aarch64
+            target: aarch64-pc-windows-msvc
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      VERSION: ${{ needs.web.outputs.version }}
+      NEXT: ${{ needs.web.outputs.version }}.smoke
+      CHANNEL: win-${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: web
+          path: packages/web/dist-standalone
+      - uses: actions/download-artifact@v8
+        with:
+          name: licences
+          path: packages/desktop/licences
+      - uses: actions/download-artifact@v8
+        with:
+          name: clip
+          path: clip
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: packages/desktop
+
+      - name: Fetch libmpv
+        run: ./packages/desktop/scripts/fetch-libs.ps1 -Arch ${{ matrix.mpv }}
+
+      - name: Build the app
+        working-directory: packages/desktop
+        run: |
+          # The workspace version is the first `version =` in Cargo.toml.
+          $toml = Get-Content Cargo.toml -Raw
+          $toml = ([regex]'(?m)^version = "[^"]*"').Replace($toml, "version = `"$env:VERSION`"", 1)
+          Set-Content Cargo.toml $toml -NoNewline
+          cargo build --release
+          if ($LASTEXITCODE -ne 0) { throw 'cargo build failed' }
+
+      - name: Stage
+        run: |
+          $desktop = 'packages/desktop'
+          $stage = New-Item -ItemType Directory -Force stage
+          Copy-Item $desktop/target/release/aiostreams-desktop.exe $stage/c38.exe
+          Copy-Item $desktop/vendor/${{ matrix.mpv }}/*.dll $stage
+          Copy-Item $desktop/vendor/${{ matrix.mpv }}/licenses "$stage/licenses" -Recurse
+          Copy-Item $desktop/vendor/${{ matrix.mpv }}/vulkan "$stage/vulkan" -Recurse
+          Copy-Item $desktop/THIRD-PARTY.md, LICENSE $stage
+          Copy-Item packages/web/dist-standalone "$stage/web" -Recurse
+          Copy-Item $desktop/licences/${{ matrix.target }}.html "$stage/third-party-licenses.html"
+          Copy-Item $desktop/licences/${{ matrix.target }}.json "$stage/third-party-licenses.json"
+
+      - name: Pack
+        run: |
+          dotnet tool install -g vpk --version $env:VPK_VERSION
+          # The published release, for a delta; the first one has none.
+          vpk download http --url $env:FEED --channel $env:CHANNEL -o releases
+          if ($LASTEXITCODE -ne 0) { Write-Host 'No published release to build a delta from' }
+          function Pack($version, $to) {
+            vpk pack --packId c38-desktop --packVersion $version --packDir stage --mainExe c38.exe `
+              --packTitle c38 --packAuthors c38 --icon packages/desktop/app/icons/c38.ico `
+              --channel $env:CHANNEL --runtime win-${{ matrix.arch }} --outputDir $to
+            if ($LASTEXITCODE -ne 0) { throw 'vpk pack failed' }
+          }
+          Pack $env:VERSION releases
+          # The same app again as a later version, for the smoke test's update. Never leaves the runner.
+          Copy-Item releases next -Recurse
+          Pack $env:NEXT next
+          Get-ChildItem releases, next | Format-Table Directory, Name, Length
+
+      - name: Smoke test
+        run: |
+          node packages/desktop/scripts/c38-smoke.mjs "releases/c38-desktop-$env:CHANNEL-Setup.exe" `
+            "releases/c38-desktop-$env:CHANNEL-Portable.zip" clip/clip.mkv next $env:NEXT smoke
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: smoke-${{ matrix.arch }}
+          path: smoke
+          retention-days: 14
+
+      # The feed names only what this release brings; nothing else is uploaded to the server.
+      - name: Gather the release
+        run: |
+          $out = New-Item -ItemType Directory -Force release
+          $feed = Get-Content "releases/releases.$env:CHANNEL.json" -Raw | ConvertFrom-Json
+          $feed.Assets = @($feed.Assets | Where-Object Version -eq $env:VERSION)
+          if (-not ($feed.Assets | Where-Object Type -eq 'Full')) { throw 'the feed has no full package' }
+          $feed | ConvertTo-Json -Depth 8 | Set-Content "$out/releases.$env:CHANNEL.json"
+          foreach ($asset in $feed.Assets) { Copy-Item "releases/$($asset.FileName)" $out }
+          Copy-Item "releases/c38-desktop-$env:CHANNEL-Setup.exe" "$out/c38-${{ matrix.arch }}.exe"
+          Copy-Item "releases/c38-desktop-$env:CHANNEL-Portable.zip" "$out/c38-portable-${{ matrix.arch }}.zip"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.arch }}
+          path: release
+          retention-days: 1
+
+  # The checks run beside the build, and the release waits for them.
+  check-page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter "@aiostreams/web..."
+      # Whose types the page uses.
+      - run: pnpm -F @aiostreams/core build
+      - run: pnpm -F @aiostreams/web typecheck
+      - run: pnpm -F @aiostreams/web lint
+      - run: pnpm -F @aiostreams/web exec vitest run --passWithNoTests
+
+  check-app:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: packages/desktop
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: packages/desktop
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+
+  release:
+    needs: [web, windows, check-page, check-app]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: release
+      - run: |
+          cd release && sha256sum * | tee SHA256SUMS
+          { echo '### c38 ${{ needs.web.outputs.version }}'; echo '```'; ls -l; cat SHA256SUMS; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: c38-windows-release
+          path: release
+          retention-days: 30
