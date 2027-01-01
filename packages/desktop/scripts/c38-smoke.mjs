@@ -64,11 +64,14 @@ const logOf = (dir) => {
     .join('\n');
 };
 
+/** Held back until the sign-in has been seen without the offer of an update over it. */
+let offered = false;
+
 /** The clip and the next release, with the ranges mpv asks for. */
 createServer((req, res) => {
   const name = basename(new URL(req.url, 'http://x').pathname);
   const file = req.url.startsWith('/feed/') ? join(next, name) : clip;
-  if (!existsSync(file)) return res.writeHead(404).end();
+  if (!existsSync(file) || (file !== clip && !offered)) return res.writeHead(404).end();
   const { size } = statSync(file);
   const [, from, to] = /bytes=(\d+)-(\d*)/.exec(req.headers.range ?? '') ?? [];
   const start = Number(from ?? 0);
@@ -200,6 +203,7 @@ if (app) {
   );
 
   // 4. An update, found, downloaded and restarted into.
+  offered = true;
   await app.eval(
     `window.aiostreamsApp.send({ type: 'update-check', channel: null })`
   );
@@ -236,7 +240,7 @@ check('no option mpv refuses', !log.includes('mpv option'));
 
 // 5. The portable copy keeps everything beside itself.
 const beside = join(TEMP, 'c38-portable');
-powershell(`Expand-Archive -Force '${portable}' '${beside}'`);
+execFileSync('7z', ['x', '-y', `-o${beside}`, portable], { stdio: 'ignore' });
 start(join(beside, 'current', 'c38.exe'));
 await until('the portable copy starts', () => logOf(join(beside, 'data')).includes('mpv started'), 60);
 check('the portable copy starts', logOf(join(beside, 'data')).includes('mpv started'));
