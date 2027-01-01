@@ -696,6 +696,7 @@ function QuickConnectPage({
       opening.current = false;
     }
     // What the portal calls this kind of device.
+    // eslint-disable-next-line lingui/no-unlocalized-strings -- the portal's own words, in an address
     const kind = currentHost().window ? 'Computer' : 'Android';
     const url = `https://c38.net/code?c=${code}&kind=${kind}`;
     // A slow answer outlasts the tap, without which a window can't be opened; the app hands the address on either way.
