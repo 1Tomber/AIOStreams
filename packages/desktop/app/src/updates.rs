@@ -1,4 +1,4 @@
-//! Updates from the release feeds, for a copy installed or packed by Velopack.
+//! Updates from the release feed, for a copy installed or packed by Velopack.
 
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::time::Duration;
@@ -8,7 +8,8 @@ use velopack::locator::{LocationContext, auto_locate_app_manifest};
 use velopack::sources::HttpSource;
 use velopack::{UpdateCheck, UpdateInfo, UpdateManager, UpdateOptions};
 
-const RELEASES: &str = "https://github.com/Viren070/AIOStreams/releases/download";
+/// c38: one feed for every architecture (app/README.md in the c38 repo).
+const FEED: &str = "https://app.c38.net/windows/";
 const RECHECK: Duration = Duration::from_secs(6 * 60 * 60);
 /// Velopack's names for the operating systems, which begin its channel names.
 const OS: &str = if cfg!(windows) {
@@ -24,22 +25,16 @@ const ARCH: &str = if cfg!(target_arch = "aarch64") {
     "x64"
 };
 
-/// Each channel's feed lives on one release that every build of it replaces.
-fn feed(channel: UpdateChannel) -> String {
+fn feed() -> String {
     if let Ok(url) = std::env::var("AIOSTREAMS_UPDATE_FEED") {
         return url;
     }
-    match channel {
-        UpdateChannel::Stable => format!("{RELEASES}/desktop/"),
-        UpdateChannel::Nightly => format!("{RELEASES}/desktop-nightly/"),
-    }
+    FEED.into()
 }
 
-fn velopack_channel(channel: UpdateChannel) -> String {
-    match channel {
-        UpdateChannel::Stable => format!("{OS}-{ARCH}"),
-        UpdateChannel::Nightly => format!("{OS}-{ARCH}-nightly"),
-    }
+/// c38 has no nightlies, whatever the page asks for.
+fn velopack_channel() -> String {
+    format!("{OS}-{ARCH}")
 }
 
 pub enum Command {
@@ -72,7 +67,6 @@ impl Updater {
             .name("updates".into())
             .spawn(move || {
                 let mut state = State {
-                    installed,
                     channel: installed,
                     ready: None,
                     emit,
@@ -96,7 +90,6 @@ impl Updater {
 }
 
 struct State<E> {
-    installed: UpdateChannel,
     channel: UpdateChannel,
     /// Downloaded and waiting for a restart.
     ready: Option<(UpdateManager, UpdateInfo)>,
@@ -115,12 +108,10 @@ impl<E: Fn(Outbound)> State<E> {
 
     fn manager(&self) -> Result<UpdateManager, velopack::Error> {
         let options = UpdateOptions {
-            ExplicitChannel: Some(velopack_channel(self.channel)),
-            // Leaving nightlies for stable goes back a version.
-            AllowVersionDowngrade: self.channel != self.installed,
+            ExplicitChannel: Some(velopack_channel()),
             ..Default::default()
         };
-        UpdateManager::new(HttpSource::new(feed(self.channel)), Some(options), None)
+        UpdateManager::new(HttpSource::new(feed()), Some(options), None)
     }
 
     fn check(&mut self, channel: Option<UpdateChannel>) {

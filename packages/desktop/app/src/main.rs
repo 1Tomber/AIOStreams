@@ -95,7 +95,8 @@ fn args() -> Args {
 
 fn app_dir(base: Option<PathBuf>) -> PathBuf {
     base.unwrap_or_else(std::env::temp_dir)
-        .join("AIOStreams Desktop")
+        // c38: a folder of its own, also beside the install folder (the package id), which uninstalling deletes.
+        .join("c38 Desktop")
 }
 
 /// A portable copy's own folder. Velopack runs the app from `<root>/current`,
@@ -333,7 +334,7 @@ fn main() {
         None => (app_dir(dirs::config_dir()), app_dir(dirs::data_local_dir())),
     };
     let download_folder = match (&portable, dirs::video_dir()) {
-        (None, Some(videos)) => videos.join("AIOStreams"),
+        (None, Some(videos)) => videos.join("c38"),
         _ => data_dir.join("downloads"),
     };
     let logs = data_dir.join("logs");
@@ -421,7 +422,7 @@ pub fn start_player(
     let mut defaults: Vec<(&str, String)> = vec![
         ("config-dir", mpv_dir.to_string_lossy().into_owned()),
         ("config", "yes".into()),
-        ("audio-client-name", "AIOStreams".into()),
+        ("audio-client-name", "c38".into()),
         // `%23%` quotes the next 23 characters, whose commas would split the option.
         (
             "stream-lavf-o",
@@ -844,7 +845,7 @@ pub fn handle(
         Inbound::Diagnostics { web, server } => {
             let (mpv, ffmpeg) = player.as_ref().map(Player::versions).unwrap_or_default();
             let text = format!(
-                "AIOStreams Desktop {}\nweb=\"{}\" server=\"{}\"\nmpv=\"{}\" ffmpeg={}\nlog={}\n\n{}",
+                "c38 Desktop {}\nweb=\"{}\" server=\"{}\"\nmpv=\"{}\" ffmpeg={}\nlog={}\n\n{}",
                 about(),
                 web.unwrap_or_default(),
                 server.unwrap_or_default(),

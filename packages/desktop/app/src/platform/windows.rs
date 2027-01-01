@@ -55,7 +55,7 @@ pub use super_resolution::{check_super_resolution, super_resolution};
 
 /// The id on the Start menu shortcut Velopack makes, which gives the system's
 /// media controls the app's name and icon.
-const APP_ID: &str = "velopack.aiostreams-desktop";
+const APP_ID: &str = "velopack.c38-desktop";
 
 /// Set before any window opens.
 pub fn claim_app_id() {
@@ -70,7 +70,7 @@ pub const PIP: bool = true;
 pub const WEB_DATA_DIR: &str = "WebView2";
 
 /// The main window's class, which a second launch looks the first one up by.
-pub const WINDOW_CLASS: &str = "AIOStreamsDesktop";
+pub const WINDOW_CLASS: &str = "c38Desktop";
 
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(Some(0)).collect()
@@ -85,7 +85,7 @@ fn instance_key(data_dir: &Path) -> String {
     let hash = key.bytes().fold(0xcbf29ce484222325u64, |h, b| {
         (h ^ u64::from(b)).wrapping_mul(0x100000001b3)
     });
-    format!("AIOStreamsDesktop-{hash:016x}")
+    format!("c38Desktop-{hash:016x}")
 }
 
 /// One copy per data folder, whose WebView2 profile two copies cannot share: a
@@ -235,7 +235,7 @@ pub fn register_links() {
             );
         }
     };
-    set(&root, None, "URL:AIOStreams");
+    set(&root, None, "URL:c38");
     set(&root, Some("URL Protocol"), "");
     set(
         &format!(r"{root}\DefaultIcon"),
@@ -394,7 +394,7 @@ impl VideoSurface {
     pub fn new(window: &Window) -> Result<Self, String> {
         let (parent, size) = (window.hwnd(), window.inner_size());
         let (width, height) = (size.width, size.height);
-        let class = wide("AIOStreamsVideo");
+        let class = wide("c38Video");
         unsafe {
             let instance = GetModuleHandleW(std::ptr::null());
             let wc = WNDCLASSW {
@@ -746,7 +746,7 @@ pub fn choose_folder(window: &Window, title: &str) -> Option<PathBuf> {
 
 pub fn fatal(message: &str) -> ! {
     log::error!("{message}");
-    let (text, title) = (wide(message), wide("AIOStreams"));
+    let (text, title) = (wide(message), wide("c38"));
     unsafe {
         MessageBoxW(
             std::ptr::null_mut(),
