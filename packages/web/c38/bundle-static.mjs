@@ -23,10 +23,6 @@ const PICTURES = [
   'c38-code-qr-dark.svg',
   'c38-code-qr-scramble.svg',
   'c38-code-qr-scramble-app.svg',
-  'c38-notice-en.svg',
-  'c38-notice-en-narrow.svg',
-  'c38-notice-de.svg',
-  'c38-notice-de-narrow.svg',
 ].map((name) => `c38/${name}`);
 
 /** What the app's WebFonts.kt names. */
